@@ -1,6 +1,6 @@
-;@Ahk2Exe-SetName ClipType
-;@Ahk2Exe-SetDescription ClipType - Professional Clipboard Injector
-;@Ahk2Exe-SetVersion 2.0.0
+﻿;@Ahk2Exe-SetName ClipType
+;@Ahk2Exe-SetDescription ClipType - types clipboard text character by character
+;@Ahk2Exe-SetVersion 2.1.0
 ;@Ahk2Exe-SetCopyright Copyright (c) 2026 Ahmed Samy
 ;@Ahk2Exe-SetCompanyName Ahmed Samy
 ;@Ahk2Exe-SetOrigFilename ClipType.exe
@@ -10,28 +10,43 @@
 Persistent
 
 ; ==============================================================================
-;  Global Variables
+;  ClipType - types clipboard text character by character (Windows)
+;  Version 2.1.0
+;  Author: Ahmed Samy
+;  License: MIT
+;
+;  A tray app for people who cannot use a mouse: every action is reachable
+;  from the tray menu and from keyboard shortcuts, and every state is announced
+;  by a tone and, optionally, by speech.
 ; ==============================================================================
+
 Global AppName := "ClipType"
-Global Version := "2.0.0"
+Global Version := "2.1.0"
 Global IniFile := A_ScriptDir . "\settings.ini"
+Global LogFile := InitLogPath()
+
+; --- Run state ---
 Global StopTyping := False
 Global IsPaused := False
+Global IsRunning := False
+Global PauseRequested := False
 
-; --- Settings Variables ---
+; --- Settings ---
 Global CurrentLang := "EN"
 Global TypingDelay := 50
 Global MaxDelay := 150
 Global UseRandom := 0
 Global UserHotkey := "^+v"
+Global SettingsHotkey := "^!s"
 Global AutoStart := 0
 Global PlaySounds := 1
+Global SpeakStatus := 1
 Global TrimSpaces := 0
 Global RunAsAdmin := 0
 Global SecureWipe := 0
 Global SmartPunct := 0
 
-; --- GUI Control Variables ---
+; --- GUI controls ---
 Global MyGui := ""
 Global Ctrl_Delay := ""
 Global Ctrl_MaxDelay := ""
@@ -40,139 +55,365 @@ Global Ctrl_Lang := ""
 Global Ctrl_Random := ""
 Global Ctrl_Start := ""
 Global Ctrl_Sound := ""
+Global Ctrl_Speak := ""
 Global Ctrl_Trim := ""
 Global Ctrl_Admin := ""
 Global Ctrl_Wipe := ""
 Global Ctrl_Smart := ""
 
-; ==============================================================================
-;  Main Execution & Startup Logic
-; ==============================================================================
-try {
-    LoadSettings()
-    Global Lang := Map()
-    SetupLanguage()
-    
-    if (RunAsAdmin and !A_IsAdmin) {
-        try {
-            Run("*RunAs `"" . A_ScriptFullPath . "`"")
-            ExitApp()
-        } catch {
-            MsgBox(Lang["Msg_AdminFail"], AppName, 48)
-            RunAsAdmin := 0
-        }
-    }
+Global Lang := Map()
 
-    InitTrayMenu()
-    UpdateHotkey(UserHotkey, False)
-} catch as err {
-    MsgBox("Critical Startup Error:`n" . err.Message, "ClipType Error", 16)
-    ExitApp()
+; ==============================================================================
+;  Logging
+; ==============================================================================
+InitLogPath() {
+    base := EnvGet("LOCALAPPDATA")
+    if (base = "")
+        base := A_ScriptDir
+    dir := base . "\ClipType"
+    try DirCreate(dir)
+    return dir . "\cliptype.log"
+}
+
+; Every failure that used to be invisible goes here, so a user who reports
+; "it does nothing" can hand over a file instead of guessing.
+Log(msg) {
+    Global LogFile
+    try {
+        if (FileExist(LogFile) && FileGetSize(LogFile) > 1048576)
+            FileDelete(LogFile)
+        FileAppend(FormatTime(, "yyyy-MM-dd HH:mm:ss") . "  " . msg . "`r`n", LogFile, "UTF-8")
+    }
 }
 
 ; ==============================================================================
-;  Core Logic
+;  Speech and tones
+; ==============================================================================
+; Speech is optional: a screen reader is already talking, so this can be
+; switched off and the tones still carry start, progress, stop and completion.
+Announce(text) {
+    Global SpeakStatus
+    if (!SpeakStatus || text = "")
+        return
+    try {
+        speaker := ComObject("SAPI.SpVoice")
+        speaker.Speak(text, 1)
+    } catch as err {
+        Log("Speech failed: " . err.Message)
+    }
+}
+
+Tone(kind) {
+    Global PlaySounds
+    if (!PlaySounds)
+        return
+    switch kind {
+        case "start":   SoundBeep(1000, 100)
+        case "tick":    SoundBeep(1200, 30)
+        case "done":    SoundBeep(1500, 120)
+        case "stopped": SoundBeep(300, 300)
+        case "paused":  SoundBeep(300, 80)
+        case "resumed": SoundBeep(600, 80)
+        case "error":   SoundBeep(200, 300)
+        default:        SoundBeep(800, 100)
+    }
+}
+
+; ==============================================================================
+;  Focus tracking
+; ==============================================================================
+; Comparing window handles only catches a window switch. A blind user tabs from
+; one field to the next inside the same window, and the old check happily kept
+; typing into the field they left. GetGUIThreadInfo reports the focused control
+; itself, which is the thing that has to stay the same.
+FocusSignature() {
+    hwnd := WinExist("A")
+    if (!hwnd)
+        return ""
+    tid := DllCall("GetWindowThreadProcessId", "Ptr", hwnd, "Ptr", 0, "UInt")
+    ; GUITHREADINFO: cbSize, flags, hwndActive, hwndFocus, hwndCapture,
+    ; hwndMenuOwner, hwndMoveSize, hwndCaret, rcCaret
+    buf := Buffer(8 + A_PtrSize * 6 + 16, 0)
+    NumPut("UInt", buf.Size, buf, 0)
+    if (!DllCall("GetGUIThreadInfo", "UInt", tid, "Ptr", buf, "Int"))
+        return Format("{}", hwnd)
+    focus := NumGet(buf, 8 + A_PtrSize, "Ptr")
+    return Format("{:x}|{:x}", hwnd, focus)
+}
+
+ActiveTitle() {
+    title := ""
+    try title := WinGetTitle("A")
+    if (title = "")
+        title := "the active window"
+    if (StrLen(title) > 60)
+        title := SubStr(title, 1, 60) . "..."
+    return title
+}
+
+; ==============================================================================
+;  Core: type the clipboard
 ; ==============================================================================
 InjectClipboard(hk := "") {
-    Global StopTyping
-    
+    Global StopTyping, IsPaused, IsRunning, PauseRequested
+    Global TypingDelay, MaxDelay, UseRandom, TrimSpaces, PlaySounds
+    Global SecureWipe, SmartPunct, Lang
+
+    if (IsRunning)
+        return
+
     if (hk = "Tray") {
-        if (PlaySounds) {
-            SoundBeep(750, 100)
-            Sleep(500)
-            SoundBeep(750, 100)
-        }
+        ; Give the user time to switch to the window they want to type into.
         Sleep(2000)
     }
 
     if (IsPaused) {
-        if (PlaySounds) {
-            SoundBeep(200, 150)
-        }
+        Tone("paused")
+        Announce(Lang["Status_Paused"])
         return
     }
 
-    ClipContent := A_Clipboard
-    if (ClipContent = "") {
-        if (PlaySounds) {
-            SoundBeep(500, 150)
-        }
+    try {
+        ClipContent := A_Clipboard
+    } catch as err {
+        Log("Clipboard read failed: " . err.Message)
+        Tone("error")
         return
     }
 
-    if (TrimSpaces) {
+    if (TrimSpaces)
         ClipContent := Trim(ClipContent, " `t`r`n")
+
+    ; Trimming can empty a clipboard that was only whitespace: that is not a
+    ; successful run, so it must not play the success sound.
+    if (ClipContent = "") {
+        Log("Clipboard was empty" . (TrimSpaces ? " after trimming" : ""))
+        Tone("error")
+        Announce(Lang["Msg_Empty"])
+        return
     }
 
     ClipContent := StrReplace(ClipContent, "`r`n", "`n")
+    ClipContent := StrReplace(ClipContent, "`r", "`n")
 
-    if (PlaySounds) {
-        SoundBeep(1000, 100)
+    TotalChars := StrLen(ClipContent)
+    TargetSig := FocusSignature()
+    TargetTitle := ActiveTitle()
+
+    Log("Typing " . TotalChars . " characters into: " . TargetTitle)
+    Announce(Format(Lang["Msg_Start"], TotalChars, TargetTitle))
+    Tone("start")
+
+    StopTyping := False
+    PauseRequested := False
+    IsRunning := True
+    SetTrayState("typing")
+
+    ; Our own Sleep is the pacing; AutoHotkey's default 10 ms per keystroke
+    ; would silently turn a 50 ms delay into 60 and a 0 into 10.
+    SetKeyDelay(0, -1, "Event")
+
+    Step := Max(1, Floor(TotalChars / 10))
+    Index := 0
+    Started := A_TickCount
+    ErrorText := ""
+
+    try {
+        Loop Parse, ClipContent {
+            if (StopTyping)
+                break
+
+            ; Pause holds the run where it is; focus changes still stop it.
+            while (PauseRequested && !StopTyping) {
+                Sleep(100)
+                if (FocusSignature() != TargetSig)
+                    StopTyping := True
+            }
+            if (StopTyping)
+                break
+
+            ; Check often enough to catch a Tab to the next field.
+            if (Mod(Index, 8) = 0 && FocusSignature() != TargetSig) {
+                Log("Focus changed after " . Index . " characters; stopping")
+                StopTyping := True
+                break
+            }
+
+            if (A_LoopField = "`n")
+                SendEvent("{Enter}")
+            else if (A_LoopField = "`t")
+                SendEvent("{Tab}")
+            else
+                SendEvent("{Text}" . A_LoopField)
+
+            Index += 1
+
+            if (Mod(Index, Step) = 0)
+                Tone("tick")
+
+            if (SmartPunct && InStr(".,?!:", A_LoopField))
+                Sleep(400)
+            else if (UseRandom && MaxDelay > TypingDelay)
+                Sleep(Random(TypingDelay, MaxDelay))
+            else if (TypingDelay > 0)
+                Sleep(TypingDelay)
+        }
+    } catch as err {
+        ; An error inside the loop must never open a dialog that steals focus
+        ; from the window being typed into.
+        ErrorText := err.Message
+        StopTyping := True
+        Log("Typing error after " . Index . " characters: " . ErrorText)
+    }
+
+    Elapsed := Round((A_TickCount - Started) / 1000, 1)
+    IsRunning := False
+    PauseRequested := False
+
+    if (ErrorText != "") {
+        Tone("error")
+        Announce(Lang["Msg_Failed"])
+        SetTrayState("stopped")
+    } else if (StopTyping) {
+        Log("Stopped after " . Index . " of " . TotalChars . " characters in " . Elapsed . "s")
+        Tone("stopped")
+        Announce(Lang["Msg_Stopped"])
+        SetTrayState("ready")
+    } else {
+        Log("Finished " . Index . " characters in " . Elapsed . "s")
+        Tone("done")
+        Announce(Lang["Msg_Done"])
+        if (SecureWipe) {
+            try A_Clipboard := ""
+            Log("Clipboard wiped")
+        }
+        SetTrayState("ready")
     }
 
     StopTyping := False
-    
-    TargetWin := WinExist("A")
-    
-    Loop Parse, ClipContent {
-        if (StopTyping) {
-            if (PlaySounds) {
-                SoundBeep(300, 300)
-            }
-            break
-        }
-        
-        if (WinExist("A") != TargetWin) {
-            StopTyping := True
-            if (PlaySounds) {
-                SoundBeep(250, 400)
-            }
-            break
-        }
-        
-        SendEvent("{Text}" . A_LoopField)
-        
-        IsPunct := (A_LoopField = "." or A_LoopField = "," or A_LoopField = "?" or A_LoopField = "!" or A_LoopField = ":")
-        
-        if (SmartPunct and IsPunct) {
-            Sleep(400)
-        } else if (UseRandom and MaxDelay > TypingDelay) {
-            Sleep(Random(TypingDelay, MaxDelay))
-        } else {
-            Sleep(TypingDelay)
-        }
-    }
-
-    if (!StopTyping) {
-        if (PlaySounds) {
-            SoundBeep(1500, 100)
-        }
-        if (SecureWipe) {
-            A_Clipboard := ""
-        }
-    }
 }
 
+; Esc stops a run. It is a plain key press, so it works even while the app is
+; busy typing and cannot answer its menu.
 #HotIf !StopTyping
 ~Esc:: {
-    Global StopTyping := True
+    Global StopTyping, IsRunning
+    if (IsRunning)
+        StopTyping := True
 }
 #HotIf
 
 ; ==============================================================================
-;  GUI Logic
+;  Tray
 ; ==============================================================================
+SetTrayState(state) {
+    Global Lang, AppName
+    StatusText := Lang["Status_Ready"]
+    IconIndex := 2
+    switch state {
+        case "typing":
+            StatusText := Lang["Status_Typing"]
+            IconIndex := 4
+        case "paused":
+            StatusText := Lang["Status_Paused"]
+            IconIndex := 110
+        case "stopped":
+            StatusText := Lang["Status_Stopped"]
+            IconIndex := 28
+    }
+    try TraySetIcon("Shell32.dll", IconIndex)
+    A_IconTip := AppName . " (" . StatusText . ")"
+    InitTrayMenu(StatusText)
+}
+
+InitTrayMenu(StatusText := "") {
+    Global Lang, IsPaused, SettingsHotkey, LogFile
+    if (StatusText = "")
+        StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
+
+    Tray := A_TrayMenu
+    Tray.Delete()
+
+    Tray.Add(Lang["Tray_Status"] . StatusText, (*) => 0)
+    Tray.Disable(Lang["Tray_Status"] . StatusText)
+    Tray.Add()
+    Tray.Add(Lang["Tray_TypeNow"], (*) => InjectClipboard("Tray"))
+    Tray.Add(Lang["Tray_Settings"] . " (" . SettingsHotkey . ")", ShowGui)
+    Tray.Add(Lang["Tray_Pause"], TogglePause)
+    if (IsPaused)
+        Tray.Check(Lang["Tray_Pause"])
+    Tray.Add(Lang["Tray_Log"], OpenLog)
+    Tray.Add()
+    Tray.Add(Lang["Tray_Exit"], (*) => ExitApp())
+
+    Tray.Default := Lang["Tray_Settings"] . " (" . SettingsHotkey . ")"
+    Tray.ClickCount := 1
+    A_IconHidden := False
+}
+
+OpenLog(*) {
+    Global LogFile
+    try {
+        if (!FileExist(LogFile))
+            FileAppend("", LogFile, "UTF-8")
+        Run('notepad.exe "' . LogFile . '"')
+    } catch as err {
+        MsgBox("Could not open the log file:`n" . LogFile, AppName, 16)
+    }
+}
+
+; Pause now says so out loud and can hold a run that is already going.
+TogglePause(*) {
+    Global IsPaused, IsRunning, PauseRequested, Lang
+    IsPaused := !IsPaused
+    PauseRequested := IsPaused
+    if (IsPaused) {
+        Tone("paused")
+        Announce(Lang["Status_Paused"])
+    } else {
+        Tone("resumed")
+        Announce(Lang["Status_Ready"])
+    }
+    Log(IsPaused ? "Paused" : "Resumed")
+    SetTrayState(IsPaused ? "paused" : (IsRunning ? "typing" : "ready"))
+}
+
+; ==============================================================================
+;  Settings window
+; ==============================================================================
+GuiSeed := ""
+
 ShowGui(*) {
     Global MyGui, Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Lang
-    Global Ctrl_Random, Ctrl_Start, Ctrl_Sound, Ctrl_Trim, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart
-    
-    try {
-        MyGui.Destroy()
-    }
+    Global Ctrl_Random, Ctrl_Start, Ctrl_Sound, Ctrl_Speak, Ctrl_Trim, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart
+    Global CurrentLang, TypingDelay, MaxDelay, UseRandom, UserHotkey, AutoStart
+    Global PlaySounds, SpeakStatus, TrimSpaces, RunAsAdmin, SecureWipe, SmartPunct, Lang, GuiSeed
 
-    MyGui := Gui(, AppName . " - Settings")
-    MyGui.Opt("+AlwaysOnTop")
+    ; Values to show: unsaved edits when the window is rebuilt for a language
+    ; change, otherwise the settings in memory.
+    seed := GuiSeed
+    GuiSeed := ""
+
+    showDelay := (seed = "") ? TypingDelay : seed.delay
+    showMax := (seed = "") ? MaxDelay : seed.max
+    showHk := (seed = "") ? UserHotkey : seed.hk
+    showRandom := (seed = "") ? UseRandom : seed.random
+    showStart := (seed = "") ? AutoStart : seed.start
+    showSound := (seed = "") ? PlaySounds : seed.sound
+    showSpeak := (seed = "") ? SpeakStatus : seed.speak
+    showTrim := (seed = "") ? TrimSpaces : seed.trim
+    showAdmin := (seed = "") ? RunAsAdmin : seed.admin
+    showWipe := (seed = "") ? SecureWipe : seed.wipe
+    showSmart := (seed = "") ? SmartPunct : seed.smart
+
+    try MyGui.Destroy()
+
+    MyGui := Gui("+AlwaysOnTop", AppName . " - " . Lang["Gui_Title"])
+    ; Arabic reads right to left, so the whole layout is mirrored.
+    if (CurrentLang = "AR")
+        MyGui.Opt("+E0x00400000")
     MyGui.SetFont("s10", "Segoe UI")
+    MyGui.OnEvent("Escape", (*) => MyGui.Destroy())
 
     MyGui.Add("Text", "xm y+10", Lang["Gui_Lang"])
     LangOptions := ["English", "العربية"]
@@ -181,57 +422,97 @@ ShowGui(*) {
     Ctrl_Lang.OnEvent("Change", (*) => ChangeLang(Ctrl_Lang.Value == 2 ? "AR" : "EN"))
 
     MyGui.Add("Text", "xm y+15", Lang["Gui_Delay"])
-    Ctrl_Delay := MyGui.Add("Edit", "w320 Number", TypingDelay)
-    MyGui.Add("UpDown", "Range0-2000", TypingDelay)
+    Ctrl_Delay := MyGui.Add("Edit", "w320 Number", showDelay)
+    MyGui.Add("UpDown", "Range0-2000", showDelay)
 
     MyGui.Add("Text", "xm y+15", Lang["Gui_MaxDelay"])
-    Ctrl_MaxDelay := MyGui.Add("Edit", "w320 Number", MaxDelay)
-    MyGui.Add("UpDown", "Range0-5000", MaxDelay)
+    Ctrl_MaxDelay := MyGui.Add("Edit", "w320 Number", showMax)
+    MyGui.Add("UpDown", "Range0-5000", showMax)
 
     MyGui.Add("Text", "xm y+15", Lang["Gui_Hotkey"])
-    Ctrl_Hotkey := MyGui.Add("Hotkey", "w320", UserHotkey)
+    Ctrl_Hotkey := MyGui.Add("Hotkey", "w320", showHk)
 
     Ctrl_Random := MyGui.Add("Checkbox", "xm y+20", Lang["Gui_Random"])
-    Ctrl_Random.Value := UseRandom
-    Ctrl_MaxDelay.Enabled := UseRandom
+    Ctrl_Random.Value := showRandom
+    Ctrl_MaxDelay.Enabled := showRandom
     Ctrl_Random.OnEvent("Click", (*) => Ctrl_MaxDelay.Enabled := Ctrl_Random.Value)
 
     Ctrl_Smart := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Smart"])
-    Ctrl_Smart.Value := SmartPunct
+    Ctrl_Smart.Value := showSmart
 
     Ctrl_Trim := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Trim"])
-    Ctrl_Trim.Value := TrimSpaces
+    Ctrl_Trim.Value := showTrim
 
     Ctrl_Wipe := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Wipe"])
-    Ctrl_Wipe.Value := SecureWipe
+    Ctrl_Wipe.Value := showWipe
 
     Ctrl_Admin := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Admin"])
-    Ctrl_Admin.Value := RunAsAdmin
+    Ctrl_Admin.Value := showAdmin
 
     Ctrl_Start := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Startup"])
-    Ctrl_Start.Value := AutoStart
-    
-    Ctrl_Sound := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Sound"])
-    Ctrl_Sound.Value := PlaySounds
+    Ctrl_Start.Value := showStart
 
-    BtnSave := MyGui.Add("Button", "w100 xm+60 y+25 Default", Lang["Btn_Save"])
+    Ctrl_Sound := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Sound"])
+    Ctrl_Sound.Value := showSound
+
+    Ctrl_Speak := MyGui.Add("Checkbox", "xm y+10", Lang["Gui_Speak"])
+    Ctrl_Speak.Value := showSpeak
+
+    BtnSave := MyGui.Add("Button", "Default w100 xm+60 y+25", Lang["Btn_Save"])
     BtnSave.OnEvent("Click", SaveAndClose)
-    
+
     BtnCancel := MyGui.Add("Button", "w100 x+20 yp", Lang["Btn_Cancel"])
     BtnCancel.OnEvent("Click", (*) => MyGui.Destroy())
 
-    MyGui.Show()
+    MyGui.Show("AutoSize")
+    Ctrl_Delay.Focus()
+}
+
+; Read the window as it stands, so a rebuild does not throw away edits.
+CaptureGuiValues() {
+    Global Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Start, Ctrl_Sound
+    Global Ctrl_Speak, Ctrl_Trim, Ctrl_Random, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart
+    return {
+        delay: Ctrl_Delay.Value,
+        max: Ctrl_MaxDelay.Value,
+        hk: Ctrl_Hotkey.Value,
+        start: Ctrl_Start.Value,
+        sound: Ctrl_Sound.Value,
+        speak: Ctrl_Speak.Value,
+        trim: Ctrl_Trim.Value,
+        random: Ctrl_Random.Value,
+        admin: Ctrl_Admin.Value,
+        wipe: Ctrl_Wipe.Value,
+        smart: Ctrl_Smart.Value
+    }
+}
+
+ChangeLang(NewLang) {
+    Global CurrentLang, IniFile, GuiSeed, MyGui
+    if (NewLang = CurrentLang) {
+        ShowGui()
+        return
+    }
+    GuiSeed := CaptureGuiValues()
+    CurrentLang := NewLang
+    try IniWrite(CurrentLang, IniFile, "Settings", "Language")
+    SetupLanguage()
+    InitTrayMenu()
+    ShowGui()
 }
 
 SaveAndClose(*) {
-    Global TypingDelay, MaxDelay, PlaySounds, UserHotkey, AutoStart, TrimSpaces, UseRandom, RunAsAdmin, SecureWipe, SmartPunct
-    Global Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Start, Ctrl_Sound, Ctrl_Trim, Ctrl_Random, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart, MyGui
+    Global TypingDelay, MaxDelay, PlaySounds, SpeakStatus, UserHotkey, AutoStart
+    Global TrimSpaces, UseRandom, RunAsAdmin, SecureWipe, SmartPunct
+    Global Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Start, Ctrl_Sound, Ctrl_Speak
+    Global Ctrl_Trim, Ctrl_Random, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart, MyGui, IniFile, Lang
 
-    SavedDelay := Ctrl_Delay.Value
-    SavedMax := Ctrl_MaxDelay.Value
+    SavedDelay := Integer(Ctrl_Delay.Value)
+    SavedMax := Integer(Ctrl_MaxDelay.Value)
     SavedHk := Ctrl_Hotkey.Value
     SavedStart := Ctrl_Start.Value
     SavedSound := Ctrl_Sound.Value
+    SavedSpeak := Ctrl_Speak.Value
     SavedTrim := Ctrl_Trim.Value
     SavedRand := Ctrl_Random.Value
     SavedAdmin := Ctrl_Admin.Value
@@ -239,14 +520,26 @@ SaveAndClose(*) {
     SavedSmart := Ctrl_Smart.Value
 
     if (SavedHk = "") {
+        Tone("error")
         MsgBox(Lang["Msg_InvalidHk"], AppName, 16)
+        Ctrl_Hotkey.Focus()
         return
+    }
+
+    ; Register the shortcut before anything is written to disk: a chord that
+    ; Windows refuses must not be left saved as if it worked.
+    if (SavedHk != UserHotkey) {
+        if (!UpdateHotkey(SavedHk, True)) {
+            Ctrl_Hotkey.Focus()
+            return
+        }
     }
 
     IniWrite(SavedDelay, IniFile, "Settings", "Delay")
     IniWrite(SavedMax, IniFile, "Settings", "MaxDelay")
     IniWrite(SavedHk, IniFile, "Settings", "Hotkey")
     IniWrite(SavedSound, IniFile, "Settings", "Sounds")
+    IniWrite(SavedSpeak, IniFile, "Settings", "Speak")
     IniWrite(SavedTrim, IniFile, "Settings", "TrimSpaces")
     IniWrite(SavedRand, IniFile, "Settings", "UseRandom")
     IniWrite(SavedAdmin, IniFile, "Settings", "RunAsAdmin")
@@ -256,107 +549,55 @@ SaveAndClose(*) {
     TypingDelay := SavedDelay
     MaxDelay := SavedMax
     PlaySounds := SavedSound
+    SpeakStatus := SavedSpeak
     TrimSpaces := SavedTrim
     UseRandom := SavedRand
     RunAsAdmin := SavedAdmin
     SecureWipe := SavedWipe
     SmartPunct := SavedSmart
     AutoStart := SavedStart
-    
-    if (UpdateHotkey(SavedHk, True)) {
-        ManageStartup(SavedStart)
-        MyGui.Destroy()
-        if (PlaySounds) {
-            SoundBeep(1200, 100)
-        }
-        
-        if (SavedAdmin and SavedStart) {
-            MsgBox(Lang["Msg_AdminStartupWarn"], AppName, 48)
-        } else if (SavedAdmin and !A_IsAdmin) {
-            MsgBox(Lang["Msg_RestartAdmin"], AppName, 64)
-        }
-    }
-}
 
-ChangeLang(NewLang) {
-    Global CurrentLang := NewLang
-    IniWrite(CurrentLang, IniFile, "Settings", "Language")
-    SetupLanguage()
-    InitTrayMenu()
-    ShowGui()
-}
+    ManageStartup(SavedStart)
+    MyGui.Destroy()
+    Tone("done")
+    Log("Settings saved: delay=" . TypingDelay . " random=" . UseRandom . " smart=" . SmartPunct . " wipe=" . SecureWipe . " speak=" . SpeakStatus)
 
-TogglePause(*) {
-    Global IsPaused := !IsPaused
-    Tray := A_TrayMenu
-    
-    StatusIcon := IsPaused ? "Shell32.dll" : "Shell32.dll"
-    IconNum := IsPaused ? 110 : 2
-    if (!A_IsCompiled) {
-        TraySetIcon(StatusIcon, IconNum)
-    }
-
-    StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
-    A_IconTip := AppName . " (" . StatusText . ")"
-
-    if (IsPaused) {
-        Tray.Check(Lang["Tray_Pause"])
-    } else {
-        Tray.Uncheck(Lang["Tray_Pause"])
+    if (SavedAdmin and SavedStart) {
+        MsgBox(Lang["Msg_AdminStartupWarn"], AppName, 48)
+    } else if (SavedAdmin and !A_IsAdmin) {
+        MsgBox(Lang["Msg_RestartAdmin"], AppName, 64)
     }
 }
 
 ; ==============================================================================
-;  Helpers
+;  Hotkeys, startup, settings file
 ; ==============================================================================
-InitTrayMenu() {
-    Tray := A_TrayMenu
-    Tray.Delete()
-    
-    StatusIcon := IsPaused ? "Shell32.dll" : "Shell32.dll"
-    IconNum := IsPaused ? 110 : 2
-    if (!A_IsCompiled) {
-        TraySetIcon(StatusIcon, IconNum)
-    }
-
-    StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
-    A_IconTip := AppName . " (" . StatusText . ")"
-    A_IconHidden := False 
-
-    Tray.Add(Lang["Tray_TypeNow"], (*) => InjectClipboard("Tray"))
-    Tray.Add()
-    Tray.Add(Lang["Tray_Settings"], ShowGui)
-    Tray.Add(Lang["Tray_Pause"], TogglePause)
-    
-    if (IsPaused) {
-        Tray.Check(Lang["Tray_Pause"])
-    }
-
-    Tray.Add(Lang["Tray_Exit"], (*) => ExitApp())
-    Tray.Default := Lang["Tray_Settings"]
-    Tray.ClickCount := 1
-}
-
 UpdateHotkey(NewHk, ShowError := True) {
+    Global UserHotkey, Lang
+    if (NewHk = "") {
+        if (ShowError) {
+            Tone("error")
+            MsgBox(Lang["Msg_InvalidHk"], AppName, 16)
+        }
+        return False
+    }
     try {
         if (UserHotkey != "" and UserHotkey != NewHk) {
-            try {
-                Hotkey(UserHotkey, "Off")
-            }
+            try Hotkey(UserHotkey, "Off")
         }
-        
         Hotkey(NewHk, InjectClipboard, "On")
-        Global UserHotkey := NewHk
+        UserHotkey := NewHk
+        Log("Hotkey registered: " . NewHk)
         return True
     } catch as err {
+        Log("Hotkey registration failed for " . NewHk . ": " . err.Message)
+        ; Put the previous chord back so the app keeps working.
+        if (UserHotkey != "" and UserHotkey != NewHk) {
+            try Hotkey(UserHotkey, InjectClipboard, "On")
+        }
         if (ShowError) {
-            if (PlaySounds) {
-                SoundBeep(200, 300)
-            }
+            Tone("error")
             MsgBox(Lang["Msg_HkFail"] . "`n(" . NewHk . ")", "Hotkey Error", 16)
-            if (!WinExist(AppName . " - Settings")) {
-                ShowGui()
-            }
         }
         return False
     }
@@ -382,27 +623,76 @@ ManageStartup(ShouldStart) {
     }
 }
 
+; A corrupted settings.ini used to throw inside the typing loop and open a
+; dialog in the middle of a run. Every value is checked here instead.
+ReadNumber(key, default, minValue, maxValue) {
+    Global IniFile
+    raw := IniRead(IniFile, "Settings", key, default)
+    if (!IsInteger(raw)) {
+        Log("settings.ini: " . key . "=" . raw . " is not a number, using " . default)
+        return default
+    }
+    value := Integer(raw)
+    if (value < minValue) {
+        Log("settings.ini: " . key . "=" . value . " is below " . minValue . ", using " . minValue)
+        return minValue
+    }
+    if (value > maxValue) {
+        Log("settings.ini: " . key . "=" . value . " is above " . maxValue . ", using " . maxValue)
+        return maxValue
+    }
+    return value
+}
+
+ReadFlag(key, default) {
+    Global IniFile
+    raw := IniRead(IniFile, "Settings", key, default)
+    if (raw = "0" or raw = "1")
+        return Integer(raw)
+    Log("settings.ini: " . key . "=" . raw . " is not 0 or 1, using " . default)
+    return default
+}
+
 LoadSettings() {
     Global
     CurrentLang := IniRead(IniFile, "Settings", "Language", "EN")
-    TypingDelay := IniRead(IniFile, "Settings", "Delay", 50)
-    MaxDelay := IniRead(IniFile, "Settings", "MaxDelay", 150)
+    if (CurrentLang != "AR" and CurrentLang != "EN") {
+        Log("settings.ini: Language=" . CurrentLang . " is not EN or AR, using EN")
+        CurrentLang := "EN"
+    }
+    TypingDelay := ReadNumber("Delay", 50, 0, 2000)
+    MaxDelay := ReadNumber("MaxDelay", 150, 0, 5000)
+    if (MaxDelay < TypingDelay)
+        MaxDelay := TypingDelay
     UserHotkey := IniRead(IniFile, "Settings", "Hotkey", "^+v")
-    PlaySounds := IniRead(IniFile, "Settings", "Sounds", 1)
-    TrimSpaces := IniRead(IniFile, "Settings", "TrimSpaces", 0)
-    UseRandom := IniRead(IniFile, "Settings", "UseRandom", 0)
-    RunAsAdmin := IniRead(IniFile, "Settings", "RunAsAdmin", 0)
-    SecureWipe := IniRead(IniFile, "Settings", "SecureWipe", 0)
-    SmartPunct := IniRead(IniFile, "Settings", "SmartPunct", 0)
+    if (UserHotkey = "") {
+        Log("settings.ini: Hotkey is empty, using ^+v")
+        UserHotkey := "^+v"
+    }
+    PlaySounds := ReadFlag("Sounds", 1)
+    SpeakStatus := ReadFlag("Speak", 1)
+    TrimSpaces := ReadFlag("TrimSpaces", 0)
+    UseRandom := ReadFlag("UseRandom", 0)
+    RunAsAdmin := ReadFlag("RunAsAdmin", 0)
+    SecureWipe := ReadFlag("SecureWipe", 0)
+    SmartPunct := ReadFlag("SmartPunct", 0)
     AutoStart := CheckStartup()
 }
 
+; ==============================================================================
+;  Language
+; ==============================================================================
 SetupLanguage() {
+    Global Lang, CurrentLang
+    Lang := Map()
     if (CurrentLang = "AR") {
         Lang["Tray_TypeNow"] := "كتابة الحافظة الآن"
         Lang["Tray_Settings"] := "الإعدادات"
-        Lang["Tray_Pause"] := "إيقاف مؤقت"
+        Lang["Tray_Pause"] := "إيقاف مؤقت / متابعة"
+        Lang["Tray_Log"] := "افتح ملف السجل"
+        Lang["Tray_Status"] := "الحالة: "
         Lang["Tray_Exit"] := "خروج"
+        Lang["Gui_Title"] := "الإعدادات"
         Lang["Gui_Lang"] := "لغة الواجهة / Language:"
         Lang["Gui_Delay"] := "سرعة الكتابة الأساسية (مللي ثانية):"
         Lang["Gui_MaxDelay"] := "أقصى تأخير (للكتابة العشوائية):"
@@ -414,6 +704,7 @@ SetupLanguage() {
         Lang["Gui_Admin"] := "تشغيل كمسؤول (للكتابة داخل البرامج المحمية)"
         Lang["Gui_Startup"] := "تشغيل مع بداية الويندوز (ريجستري)"
         Lang["Gui_Sound"] := "تفعيل الأصوات"
+        Lang["Gui_Speak"] := "إعلان البداية والنهاية بالكلام"
         Lang["Btn_Save"] := "حف&ظ"
         Lang["Btn_Cancel"] := "إل&غاء"
         Lang["Msg_InvalidHk"] := "الرجاء اختيار اختصار صحيح!"
@@ -421,13 +712,23 @@ SetupLanguage() {
         Lang["Msg_AdminFail"] := "فشل التشغيل كمسؤول. البرنامج هيشتغل بصلاحيات عادية ومش هيقدر يكتب في البرامج المحمية."
         Lang["Msg_RestartAdmin"] := "تم حفظ الإعدادات. يرجى إعادة تشغيل البرنامج لتطبيق صلاحيات المسؤول."
         Lang["Msg_AdminStartupWarn"] := "تحذير: تفعيل التشغيل كمسؤول مع التشغيل التلقائي هيخلي شاشة تأكيد الصلاحيات (UAC) تظهرلك كل مرة تفتح فيها الويندوز."
-        Lang["Status_Paused"] := "متوقف"
+        Lang["Msg_Empty"] := "الحافظة فارغة."
+        Lang["Msg_Start"] := "أكتب {1} حرفًا في {2}"
+        Lang["Msg_Done"] := "تم"
+        Lang["Msg_Stopped"] := "تم الإيقاف"
+        Lang["Msg_Failed"] := "توقفت الكتابة بسبب خطأ. راجع ملف السجل من قائمة البرنامج."
         Lang["Status_Ready"] := "جاهز"
+        Lang["Status_Typing"] := "يكتب"
+        Lang["Status_Paused"] := "متوقف"
+        Lang["Status_Stopped"] := "فيه خطأ"
     } else {
         Lang["Tray_TypeNow"] := "Type Clipboard Now"
         Lang["Tray_Settings"] := "Settings"
         Lang["Tray_Pause"] := "Pause / Resume"
+        Lang["Tray_Log"] := "Open log file"
+        Lang["Tray_Status"] := "Status: "
         Lang["Tray_Exit"] := "Exit"
+        Lang["Gui_Title"] := "Settings"
         Lang["Gui_Lang"] := "Interface Language:"
         Lang["Gui_Delay"] := "Base Typing Delay (ms):"
         Lang["Gui_MaxDelay"] := "Max Delay (For Randomized Typing):"
@@ -439,6 +740,7 @@ SetupLanguage() {
         Lang["Gui_Admin"] := "Run as Admin (To type inside elevated apps)"
         Lang["Gui_Startup"] := "Start with Windows (Registry)"
         Lang["Gui_Sound"] := "Enable Sounds"
+        Lang["Gui_Speak"] := "Announce start and finish with speech"
         Lang["Btn_Save"] := "&Save"
         Lang["Btn_Cancel"] := "&Cancel"
         Lang["Msg_InvalidHk"] := "Please set a valid hotkey!"
@@ -446,7 +748,56 @@ SetupLanguage() {
         Lang["Msg_AdminFail"] := "Failed to elevate. ClipType will run normally but won't type inside Admin-level windows."
         Lang["Msg_RestartAdmin"] := "Settings saved. Please restart the app to apply Admin privileges."
         Lang["Msg_AdminStartupWarn"] := "Warning: Enabling Run as Admin with Windows Startup will trigger a UAC prompt every time you boot your PC."
-        Lang["Status_Paused"] := "Paused"
+        Lang["Msg_Empty"] := "The clipboard is empty."
+        Lang["Msg_Start"] := "Typing {1} characters into {2}"
+        Lang["Msg_Done"] := "Done"
+        Lang["Msg_Stopped"] := "Stopped"
+        Lang["Msg_Failed"] := "Typing stopped because of an error. See the log file from the tray menu."
         Lang["Status_Ready"] := "Ready"
+        Lang["Status_Typing"] := "Typing"
+        Lang["Status_Paused"] := "Paused"
+        Lang["Status_Stopped"] := "Error"
     }
+}
+
+; ==============================================================================
+;  Start
+; ==============================================================================
+try {
+    LoadSettings()
+    SetupLanguage()
+
+    if (RunAsAdmin and !A_IsAdmin) {
+        try {
+            Run("*RunAs `"" . A_ScriptFullPath . "`"")
+            ExitApp()
+        } catch {
+            Log("Elevation failed")
+            MsgBox(Lang["Msg_AdminFail"], AppName, 48)
+            RunAsAdmin := 0
+        }
+    }
+
+    InitTrayMenu()
+
+    ; A hotkey that Windows refuses used to fail silently: the tray icon sat
+    ; there looking fine and typing never happened. Say so, and open settings.
+    if (!UpdateHotkey(UserHotkey, True)) {
+        SetTrayState("stopped")
+        Tone("error")
+        ShowGui()
+    }
+
+    ; The tray menu is the only other way in, so give the window its own chord.
+    try {
+        Hotkey(SettingsHotkey, ShowGui, "On")
+    } catch as err {
+        Log("Settings hotkey " . SettingsHotkey . " unavailable: " . err.Message)
+    }
+
+    Log("Started " . AppName . " " . Version . " (compiled: " . A_IsCompiled . ", admin: " . A_IsAdmin . ")")
+} catch as err {
+    Log("Critical startup error: " . err.Message)
+    MsgBox("Critical Startup Error:`n" . err.Message . "`n`nLog: " . LogFile, AppName, 16)
+    ExitApp()
 }
