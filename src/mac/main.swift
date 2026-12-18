@@ -39,6 +39,7 @@ enum L {
             "settings.random": "Randomised timing",
             "settings.smart": "Pause after punctuation",
             "settings.wipe": "Clear clipboard after typing",
+            "settings.trim": "Trim leading and trailing whitespace",
             "settings.sounds": "Sounds",
             "settings.speak": "Announce start with speech",
             "settings.language": "Interface language",
@@ -73,6 +74,7 @@ enum L {
             "settings.random": "توقيت عشوائي",
             "settings.smart": "توقف عند علامات الترقيم",
             "settings.wipe": "مسح الحافظة بعد الكتابة",
+            "settings.trim": "حذف المسافات الزائدة من الأطراف",
             "settings.sounds": "الأصوات",
             "settings.speak": "إعلان البداية بالكلام",
             "settings.language": "لغة الواجهة",
@@ -99,6 +101,36 @@ enum L {
     }
 }
 
+// MARK: - Logging
+
+enum Log {
+    static let path: URL = {
+        let base = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        let dir = base.appendingPathComponent("Logs")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("ClipType.log")
+    }()
+
+    /// A failed run that leaves no trace is impossible to diagnose, so every
+    /// start, stop and error lands in ~/Library/Logs/ClipType.log.
+    static func write(_ message: String) {
+        // A fresh formatter per call: DateFormatter is not safe to share
+        // between the typing queue and the main thread.
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let line = formatter.string(from: Date()) + "  " + message + "\n"
+        guard let data = line.data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: path) {
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        } else {
+            try? data.write(to: path)
+        }
+    }
+}
+
 // MARK: - Settings
 
 final class Settings {
@@ -109,6 +141,7 @@ final class Settings {
     var randomTiming = false
     var smartPunctuation = false
     var wipeClipboard = false
+    var trimWhitespace = false
     var sounds = true
     var speakStatus = true
     var language = "EN"
@@ -125,6 +158,7 @@ final class Settings {
         if store.object(forKey: "randomTiming") != nil { randomTiming = store.bool(forKey: "randomTiming") }
         if store.object(forKey: "smartPunctuation") != nil { smartPunctuation = store.bool(forKey: "smartPunctuation") }
         if store.object(forKey: "wipeClipboard") != nil { wipeClipboard = store.bool(forKey: "wipeClipboard") }
+        if store.object(forKey: "trimWhitespace") != nil { trimWhitespace = store.bool(forKey: "trimWhitespace") }
         if store.object(forKey: "sounds") != nil { sounds = store.bool(forKey: "sounds") }
         if store.object(forKey: "speakStatus") != nil { speakStatus = store.bool(forKey: "speakStatus") }
         if let saved = store.string(forKey: "language") { language = saved }
@@ -142,6 +176,7 @@ final class Settings {
         store.set(randomTiming, forKey: "randomTiming")
         store.set(smartPunctuation, forKey: "smartPunctuation")
         store.set(wipeClipboard, forKey: "wipeClipboard")
+        store.set(trimWhitespace, forKey: "trimWhitespace")
         store.set(sounds, forKey: "sounds")
         store.set(speakStatus, forKey: "speakStatus")
         store.set(language, forKey: "language")
@@ -267,6 +302,7 @@ final class Typer {
         let settings = Settings.shared
 
         guard Typer.ensureAccessibility(prompt: false) else {
+            Log.write("Accessibility permission missing; nothing was typed")
             DispatchQueue.main.async {
                 _ = Typer.ensureAccessibility(prompt: true)
                 self.beep(3)
@@ -294,13 +330,19 @@ final class Typer {
         content = content.replacingOccurrences(of: "\r\n", with: "\n")
         content = content.replacingOccurrences(of: "\r", with: "\n")
 
+        if settings.trimWhitespace {
+            content = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
         let characters = Array(content)
         guard !characters.isEmpty else {
+            Log.write("Clipboard was empty" + (settings.trimWhitespace ? " after trimming" : ""))
             DispatchQueue.main.async { self.beep(2); self.speak(L.t("alert.empty")) }
             return
         }
 
         let destination = NSWorkspace.shared.frontmostApplication?.localizedName ?? "app"
+        Log.write("Typing \(characters.count) characters into \(destination)")
         speak(String(format: L.t("speak.start"), characters.count, destination))
 
         // Give the user a moment to let go of the shortcut keys.
@@ -351,9 +393,11 @@ final class Typer {
         }
 
         if stopped {
+            Log.write("Stopped after \(typed) of \(characters.count) characters")
             beep(2)
             speak(L.t("speak.stopped"))
         } else {
+            Log.write("Finished \(typed) characters")
             beep(1)
             speak(L.t("speak.done"))
         }
@@ -445,6 +489,7 @@ final class SettingsWindowController: NSObject {
     private var randomBox: NSButton?
     private var smartBox: NSButton?
     private var wipeBox: NSButton?
+    private var trimBox: NSButton?
     private var soundsBox: NSButton?
     private var speakBox: NSButton?
     private var languagePopup: NSPopUpButton?
@@ -509,6 +554,11 @@ final class SettingsWindowController: NSObject {
         wipe.state = settings.wipeClipboard ? .on : .off
         wipeBox = wipe
         stack.addArrangedSubview(wipe)
+
+        let trim = NSButton(checkboxWithTitle: L.t("settings.trim"), target: nil, action: nil)
+        trim.state = settings.trimWhitespace ? .on : .off
+        trimBox = trim
+        stack.addArrangedSubview(trim)
 
         let sounds = NSButton(checkboxWithTitle: L.t("settings.sounds"), target: nil, action: nil)
         sounds.state = settings.sounds ? .on : .off
@@ -652,6 +702,7 @@ final class SettingsWindowController: NSObject {
         settings.randomTiming = randomBox?.state == .on
         settings.smartPunctuation = smartBox?.state == .on
         settings.wipeClipboard = wipeBox?.state == .on
+        settings.trimWhitespace = trimBox?.state == .on
         settings.sounds = soundsBox?.state == .on
         settings.speakStatus = speakBox?.state == .on
         let languageChanged = settings.language != pendingLanguage
@@ -689,6 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                           modifiers: Settings.shared.hotkeyModifiers) {
             // Never fail silently: a hotkey that did not register means the app
             // looks alive but does nothing.
+            Log.write("Hotkey \(Settings.shared.describeHotkey()) could not be registered")
             let alert = NSAlert()
             alert.messageText = L.t("alert.hotkeyTitle")
             alert.informativeText = L.t("alert.hotkeyBody")
