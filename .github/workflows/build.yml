@@ -1,0 +1,84 @@
+name: build
+
+on:
+  push:
+    branches:
+      - main
+      - 'fix/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS app (universal)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ClipType.app
+        run: |
+          chmod +x src/mac/build.sh
+          ./src/mac/build.sh
+
+      - name: Check the bundle
+        run: |
+          BIN=build/ClipType.app/Contents/MacOS/ClipType
+          lipo -info "$BIN"
+          lipo -info "$BIN" | grep -Eq 'x86_64 arm64|arm64 x86_64' || { echo "not a universal binary"; exit 1; }
+          codesign -dv build/ClipType.app 2>&1 | head -6
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ClipType.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :LSUIElement' build/ClipType.app/Contents/Info.plist
+          codesign --verify --strict build/ClipType.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipType-macOS-universal
+          path: build/ClipType-macOS-universal.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows exe (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch AutoHotkey v2.0.23 and Ahk2Exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.23/AutoHotkey_2.0.23.zip' -OutFile ahk.zip
+          Expand-Archive -Path ahk.zip -DestinationPath ahk -Force
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip' -OutFile ahk2exe.zip
+          Expand-Archive -Path ahk2exe.zip -DestinationPath ahk2exe -Force
+
+      - name: Compile the 64-bit exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $base = (Get-ChildItem -Recurse -Filter 'AutoHotkey64.exe' ahk | Select-Object -First 1).FullName
+          $compiler = (Get-ChildItem -Recurse -Filter 'Ahk2Exe.exe' ahk2exe | Select-Object -First 1).FullName
+          "base:     $base"
+          "compiler: $compiler"
+          & $compiler /in 'src\windows\ClipType.ahk' /out 'dist\ClipType-Windows-x64.exe' /base $base /silent verbose
+          if (-not (Test-Path 'dist\ClipType-Windows-x64.exe')) { throw 'Ahk2Exe produced no output' }
+          Get-Item 'dist\ClipType-Windows-x64.exe' | Select-Object Name, Length
+
+      - name: Verify the exe really is 64-bit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [System.IO.File]::ReadAllBytes('dist\ClipType-Windows-x64.exe')
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          'PE machine: 0x{0:X4} (0x8664 is x86-64)' -f $machine
+          if ($machine -ne 0x8664) { throw ('Not a 64-bit x86-64 PE, machine is 0x{0:X4}' -f $machine) }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipType-Windows-x64
+          path: dist/ClipType-Windows-x64.exe
+          if-no-files-found: error
