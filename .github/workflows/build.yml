@@ -59,8 +59,11 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $ahk = (Get-ChildItem -Recurse -Filter 'AutoHotkey64.exe' ahk | Select-Object -First 1).FullName
-          & $ahk /validate 'src\windows\ClipType.ahk'
-          if ($LASTEXITCODE -ne 0) { throw "AutoHotkey rejected the script (exit $LASTEXITCODE)" }
+          # AutoHotkey is a GUI-subsystem program, so PowerShell has to be told
+          # to wait for it; otherwise the exit code is never read.
+          $proc = Start-Process -FilePath $ahk -ArgumentList '/validate','src\windows\ClipType.ahk' -NoNewWindow -Wait -PassThru
+          "validate exit code: $($proc.ExitCode)"
+          if ($proc.ExitCode -ne 0) { throw "AutoHotkey rejected the script (exit $($proc.ExitCode))" }
 
       - name: Compile the 64-bit exe
         shell: pwsh
