@@ -54,6 +54,14 @@ jobs:
           Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip' -OutFile ahk2exe.zip
           Expand-Archive -Path ahk2exe.zip -DestinationPath ahk2exe -Force
 
+      - name: Check the script parses
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ahk = (Get-ChildItem -Recurse -Filter 'AutoHotkey64.exe' ahk | Select-Object -First 1).FullName
+          & $ahk /validate 'src\windows\ClipType.ahk'
+          if ($LASTEXITCODE -ne 0) { throw "AutoHotkey rejected the script (exit $LASTEXITCODE)" }
+
       - name: Compile the 64-bit exe
         shell: pwsh
         run: |

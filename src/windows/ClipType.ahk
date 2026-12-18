@@ -352,7 +352,7 @@ InitTrayMenu(StatusText := "") {
 }
 
 OpenLog(*) {
-    Global LogFile
+    Global LogFile, AppName
     try {
         if (!FileExist(LogFile))
             FileAppend("", LogFile, "UTF-8")
@@ -387,7 +387,7 @@ ShowGui(*) {
     Global MyGui, Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Lang
     Global Ctrl_Random, Ctrl_Start, Ctrl_Sound, Ctrl_Speak, Ctrl_Trim, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart
     Global CurrentLang, TypingDelay, MaxDelay, UseRandom, UserHotkey, AutoStart
-    Global PlaySounds, SpeakStatus, TrimSpaces, RunAsAdmin, SecureWipe, SmartPunct, Lang, GuiSeed
+    Global PlaySounds, SpeakStatus, TrimSpaces, RunAsAdmin, SecureWipe, SmartPunct, Lang, GuiSeed, AppName
 
     ; Values to show: unsaved edits when the window is rebuilt for a language
     ; change, otherwise the settings in memory.
@@ -505,7 +505,15 @@ SaveAndClose(*) {
     Global TypingDelay, MaxDelay, PlaySounds, SpeakStatus, UserHotkey, AutoStart
     Global TrimSpaces, UseRandom, RunAsAdmin, SecureWipe, SmartPunct
     Global Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Start, Ctrl_Sound, Ctrl_Speak
-    Global Ctrl_Trim, Ctrl_Random, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart, MyGui, IniFile, Lang
+    Global Ctrl_Trim, Ctrl_Random, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart, MyGui, IniFile, Lang, AppName
+
+    ; An empty field would throw here and open an error dialog.
+    if (!IsInteger(Ctrl_Delay.Value) || !IsInteger(Ctrl_MaxDelay.Value)) {
+        Tone("error")
+        MsgBox(Lang["Msg_InvalidDelay"], AppName, 16)
+        Ctrl_Delay.Focus()
+        return
+    }
 
     SavedDelay := Integer(Ctrl_Delay.Value)
     SavedMax := Integer(Ctrl_MaxDelay.Value)
@@ -573,7 +581,7 @@ SaveAndClose(*) {
 ;  Hotkeys, startup, settings file
 ; ==============================================================================
 UpdateHotkey(NewHk, ShowError := True) {
-    Global UserHotkey, Lang
+    Global UserHotkey, Lang, AppName
     if (NewHk = "") {
         if (ShowError) {
             Tone("error")
@@ -604,6 +612,7 @@ UpdateHotkey(NewHk, ShowError := True) {
 }
 
 CheckStartup() {
+    Global AppName
     try {
         RegRead("HKCU\Software\Microsoft\Windows\CurrentVersion\Run", AppName)
         return 1
@@ -613,6 +622,7 @@ CheckStartup() {
 }
 
 ManageStartup(ShouldStart) {
+    Global AppName
     RegKey := "HKCU\Software\Microsoft\Windows\CurrentVersion\Run"
     if (ShouldStart) {
         RegWrite("`"" . A_ScriptFullPath . "`"", "REG_SZ", RegKey, AppName)
@@ -708,6 +718,7 @@ SetupLanguage() {
         Lang["Btn_Save"] := "حف&ظ"
         Lang["Btn_Cancel"] := "إل&غاء"
         Lang["Msg_InvalidHk"] := "الرجاء اختيار اختصار صحيح!"
+        Lang["Msg_InvalidDelay"] := "السرعة لازم تكون رقم بين 0 و 2000 مللي ثانية."
         Lang["Msg_HkFail"] := "فشل تفعيل الاختصار! محجوز لبرنامج آخر."
         Lang["Msg_AdminFail"] := "فشل التشغيل كمسؤول. البرنامج هيشتغل بصلاحيات عادية ومش هيقدر يكتب في البرامج المحمية."
         Lang["Msg_RestartAdmin"] := "تم حفظ الإعدادات. يرجى إعادة تشغيل البرنامج لتطبيق صلاحيات المسؤول."
@@ -744,6 +755,7 @@ SetupLanguage() {
         Lang["Btn_Save"] := "&Save"
         Lang["Btn_Cancel"] := "&Cancel"
         Lang["Msg_InvalidHk"] := "Please set a valid hotkey!"
+        Lang["Msg_InvalidDelay"] := "The delays must be numbers between 0 and 2000 milliseconds."
         Lang["Msg_HkFail"] := "Failed to register hotkey! Used by another app."
         Lang["Msg_AdminFail"] := "Failed to elevate. ClipType will run normally but won't type inside Admin-level windows."
         Lang["Msg_RestartAdmin"] := "Settings saved. Please restart the app to apply Admin privileges."
