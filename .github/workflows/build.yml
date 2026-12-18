@@ -64,6 +64,11 @@ jobs:
           "base:     $base"
           "compiler: $compiler"
           & $compiler /in 'src\windows\ClipType.ahk' /out 'dist\ClipType-Windows-x64.exe' /base $base /silent verbose
+          # Ahk2Exe finishes writing after it returns, so wait for the file.
+          for ($i = 0; $i -lt 60; $i++) {
+            if (Test-Path 'dist\ClipType-Windows-x64.exe') { break }
+            Start-Sleep -Milliseconds 500
+          }
           if (-not (Test-Path 'dist\ClipType-Windows-x64.exe')) { throw 'Ahk2Exe produced no output' }
           Get-Item 'dist\ClipType-Windows-x64.exe' | Select-Object Name, Length
 

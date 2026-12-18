@@ -259,7 +259,7 @@ final class Typer {
     private func speak(_ text: String) {
         guard Settings.shared.speakStatus else { return }
         DispatchQueue.main.async {
-            NSSpeechSynthesizer()?.startSpeaking(text)
+            NSSpeechSynthesizer().startSpeaking(text)
         }
     }
 
@@ -268,7 +268,7 @@ final class Typer {
 
         guard Typer.ensureAccessibility(prompt: false) else {
             DispatchQueue.main.async {
-                Typer.ensureAccessibility(prompt: true)
+                _ = Typer.ensureAccessibility(prompt: true)
                 self.beep(3)
                 let alert = NSAlert()
                 alert.messageText = L.t("alert.axTitle")
