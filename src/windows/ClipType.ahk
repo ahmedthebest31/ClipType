@@ -326,6 +326,27 @@ SetTrayState(state) {
     InitTrayMenu(StatusText)
 }
 
+; "^!s" read by a screen reader is noise, so the menu spells it out.
+FriendlyHotkey(hk) {
+    out := ""
+    i := 1
+    while (i <= StrLen(hk)) {
+        ch := SubStr(hk, i, 1)
+        if (ch = "^")
+            out .= "Ctrl+"
+        else if (ch = "!")
+            out .= "Alt+"
+        else if (ch = "+")
+            out .= "Shift+"
+        else if (ch = "#")
+            out .= "Win+"
+        else
+            out .= ch
+        i += 1
+    }
+    return out
+}
+
 InitTrayMenu(StatusText := "") {
     Global Lang, IsPaused, SettingsHotkey, LogFile
     if (StatusText = "")
@@ -338,7 +359,8 @@ InitTrayMenu(StatusText := "") {
     Tray.Disable(Lang["Tray_Status"] . StatusText)
     Tray.Add()
     Tray.Add(Lang["Tray_TypeNow"], (*) => InjectClipboard("Tray"))
-    Tray.Add(Lang["Tray_Settings"] . " (" . SettingsHotkey . ")", ShowGui)
+    SettingsLabel := Lang["Tray_Settings"] . " (" . FriendlyHotkey(SettingsHotkey) . ")"
+    Tray.Add(SettingsLabel, ShowGui)
     Tray.Add(Lang["Tray_Pause"], TogglePause)
     if (IsPaused)
         Tray.Check(Lang["Tray_Pause"])
@@ -346,7 +368,7 @@ InitTrayMenu(StatusText := "") {
     Tray.Add()
     Tray.Add(Lang["Tray_Exit"], (*) => ExitApp())
 
-    Tray.Default := Lang["Tray_Settings"] . " (" . SettingsHotkey . ")"
+    Tray.Default := SettingsLabel
     Tray.ClickCount := 1
     A_IconHidden := False
 }
