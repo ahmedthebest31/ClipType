@@ -21,7 +21,7 @@ jobs:
       - name: Build ClipType.app
         run: |
           chmod +x src/mac/build.sh
-          ./src/mac/build.sh
+          OUT_DIR="$PWD/build" ./src/mac/build.sh
 
       - name: Check the bundle
         run: |

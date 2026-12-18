@@ -6,8 +6,9 @@
 #  lipo. Runs on an Apple Silicon machine and cross-compiles the Intel slice,
 #  so it does not depend on an Intel runner being available.
 #
-#  Usage:  ./build.sh            universal (arm64 + x86_64)
-#          ARCHS=arm64 ./build.sh  single architecture
+#  Usage:  ./build.sh                    universal (arm64 + x86_64)
+#          ARCHS=arm64 ./build.sh          single architecture
+#          OUT_DIR=build ./build.sh        where to put the results
 #
 #  Output: build/ClipType.app and build/ClipType-macOS-universal.zip
 # ==============================================================================
@@ -21,7 +22,7 @@ APP_NAME="ClipType"
 VERSION="2.1.0"
 MIN_MACOS="11.0"
 ARCHS="${ARCHS:-arm64 x86_64}"
-BUILD_DIR="$HERE/build"
+BUILD_DIR="${OUT_DIR:-$HERE/build}"
 APP="$BUILD_DIR/$APP_NAME.app"
 
 rm -rf "$BUILD_DIR"
