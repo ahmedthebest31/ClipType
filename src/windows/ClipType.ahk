@@ -452,7 +452,7 @@ ShowGui(*) {
     Global MyGui, Ctrl_Delay, Ctrl_MaxDelay, Ctrl_Hotkey, Ctrl_Lang
     Global Ctrl_Random, Ctrl_Start, Ctrl_Sound, Ctrl_Speak, Ctrl_Trim, Ctrl_Admin, Ctrl_Wipe, Ctrl_Smart
     Global CurrentLang, TypingDelay, MaxDelay, UseRandom, UserHotkey, AutoStart
-    Global PlaySounds, SpeakStatus, TrimSpaces, RunAsAdmin, SecureWipe, SmartPunct, Lang, GuiSeed, AppName
+    Global PlaySounds, SpeakStatus, TrimSpaces, RunAsAdmin, SecureWipe, SmartPunct, Lang, GuiSeed, AppName, Version
 
     ; Values to show: unsaved edits when the window is rebuilt for a language
     ; change, otherwise the settings in memory.
@@ -528,6 +528,11 @@ ShowGui(*) {
 
     BtnCancel := MyGui.Add("Button", "w100 x+20 yp", Lang["Btn_Cancel"])
     BtnCancel.OnEvent("Click", (*) => MyGui.Destroy())
+
+    ; The version is the only way to tell one build from another without
+    ; opening the log, and the compiled exe's properties dialog is no use to a
+    ; screen reader user who cannot see it.
+    MyGui.Add("Text", "xm y+20", AppName . " " . Version)
 
     MyGui.Show("AutoSize")
     Ctrl_Delay.Focus()
