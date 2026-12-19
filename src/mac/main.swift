@@ -278,7 +278,10 @@ final class Typer {
             self?.lock.lock()
             self?.running = false
             self?.lock.unlock()
-            self?.onStateChange?("ready")
+            // The state change ends up in the menu bar, which AppKit only
+            // tolerates on the main thread; this block runs on the typing
+            // queue, so hand it over instead of touching the UI from here.
+            DispatchQueue.main.async { self?.onStateChange?("ready") }
         }
     }
 
