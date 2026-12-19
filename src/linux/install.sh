@@ -7,6 +7,8 @@
 #  once: those desktops do not implement the virtual-keyboard protocol, so
 #  ClipType needs /dev/uinput, and that needs a udev rule.
 #
+#  Copyright (c) 2026 Ahmed Samy
+#
 #  Use setup.sh for the whole job:   sudo ./setup.sh
 #  This script only installs the file.
 # ==============================================================================

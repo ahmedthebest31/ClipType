@@ -2,6 +2,7 @@
 //  ClipType - types clipboard text character by character (macOS)
 //  Version: 0.0.0-dev
 //  Author: Ahmed Samy
+//  Copyright (c) 2026 Ahmed Samy
 //  License: MIT
 //
 //  A menu bar app: no Dock icon, no window at launch. It needs the
@@ -47,6 +48,7 @@ enum L {
             "ax.settings.hotkey": "Typing shortcut",
             "ax.settings.language": "Interface language",
             "ax.settings.recordHelp": "Activates shortcut recording. Press the keys you want to use, then let go.",
+            "ax.settings.version": "ClipType version %@",
             "settings.title": "ClipType - Settings",
             "settings.delay": "Base delay (ms)",
             "settings.maxDelay": "Random max delay (ms)",
@@ -90,6 +92,7 @@ enum L {
             "ax.settings.hotkey": "اختصار لوحة المفاتيح",
             "ax.settings.language": "لغة الواجهة",
             "ax.settings.recordHelp": "يبدأ تسجيل اختصار. اضغط المفاتيح التي تريدها ثم أفلتها.",
+            "ax.settings.version": "إصدار ClipType %@",
             "settings.title": "ClipType - الإعدادات",
             "settings.delay": "سرعة الكتابة الأساسية (مللي ثانية)",
             "settings.maxDelay": "أقصى تأخير للكتابة العشوائية (مللي ثانية)",
@@ -650,6 +653,12 @@ final class SettingsWindowController: NSObject {
         self.hotkeyButton = hotkeyButton
         stack.addArrangedSubview(row(L.t("settings.hotkey"), hotkeyButton))
 
+        // The same line the Windows settings window ends with, so the build can
+        // be identified without opening the bundle's properties dialog.
+        let versionLabel = NSTextField(labelWithString: "ClipType " + ClipTypeVersion)
+        versionLabel.setAccessibilityLabel(String(format: L.t("ax.settings.version"), ClipTypeVersion))
+        stack.addArrangedSubview(versionLabel)
+
         let save = NSButton(title: L.t("settings.save"), target: self, action: #selector(save))
         save.keyEquivalent = "\r"
         let cancel = NSButton(title: L.t("settings.cancel"), target: self, action: #selector(cancel))
@@ -977,6 +986,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 exit(0)
             case "--version":
                 print("ClipType " + ClipTypeVersion)
+                print("Copyright (c) 2026 Ahmed Samy")
                 exit(0)
             default:
                 print("Unknown parameter: \(args[index])")

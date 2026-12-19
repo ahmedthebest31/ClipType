@@ -13,6 +13,8 @@
 #  log keystrokes. ClipType only needs to write to one virtual keyboard, so it
 #  gets its own group and cannot read any real device.
 #
+#  Copyright (c) 2026 Ahmed Samy
+#
 #  Run once:     sudo ./setup.sh
 #  Undo it:      sudo ./setup.sh --uninstall
 #

@@ -3,6 +3,7 @@
 #  ClipType - types clipboard text character by character (Linux)
 #  Version: 0.0.0-dev
 #  Author: Ahmed Samy
+#  Copyright (c) 2026 Ahmed Samy
 #  License: MIT
 #
 #  Backends (chosen automatically, override with --backend):
@@ -42,7 +43,7 @@ note() { [ "$QUIET" -eq 1 ] || printf '%s\n' "$*" >&2; }
 
 usage() {
     cat <<EOF
-ClipType v$VERSION - types clipboard text character by character
+ClipType $VERSION - types clipboard text character by character
 
 Usage: $PROG [options]
 
@@ -539,7 +540,7 @@ main() {
             --settings)    action="settings" ;;
             -q|--quiet)    QUIET=1 ;;
             -h|--help)     usage; return 0 ;;
-            -v|--version)  printf 'ClipType v%s\n' "$VERSION"; return 0 ;;
+            -v|--version)  printf 'ClipType %s\nCopyright (c) 2026 Ahmed Samy\n' "$VERSION"; return 0 ;;
             --setup)       err "Run the setup script instead: sudo ./setup.sh"; return 1 ;;
             *)             err "Unknown parameter: $1"; err "Try: $PROG --help"; return 1 ;;
         esac
