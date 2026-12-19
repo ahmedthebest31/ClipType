@@ -39,6 +39,11 @@ enum L {
             "ax.typeHelp": "Types the clipboard into the frontmost app, one character at a time.",
             "ax.stopHelp": "Stops the run that is in progress.",
             "ax.typeWithShortcut": "Type Clipboard Now ({1})",
+            "ax.settings.delay": "Base delay in milliseconds",
+            "ax.settings.maxDelay": "Maximum random delay in milliseconds",
+            "ax.settings.hotkey": "Typing shortcut",
+            "ax.settings.language": "Interface language",
+            "ax.settings.recordHelp": "Activates shortcut recording. Press the keys you want to use, then let go.",
             "status.stopped": "Stopped",
             "settings.title": "ClipType Settings",
             "settings.delay": "Base delay (ms)",
@@ -81,6 +86,11 @@ enum L {
             "ax.typeHelp": "يكتب محتوى الحافظة في البرنامج الأمامي، حرفًا حرفًا.",
             "ax.stopHelp": "يوقف الكتابة الجارية.",
             "ax.typeWithShortcut": "اكتب محتوى الحافظة الآن ({1})",
+            "ax.settings.delay": "سرعة الكتابة الأساسية بالمللي ثانية",
+            "ax.settings.maxDelay": "أقصى تأخير عشوائي بالمللي ثانية",
+            "ax.settings.hotkey": "اختصار الكتابة",
+            "ax.settings.language": "لغة الواجهة",
+            "ax.settings.recordHelp": "يبدأ تسجيل اختصار. اضغط المفاتيح التي تريدها ثم اتركها.",
             "status.stopped": "متوقف",
             "settings.title": "إعدادات كليب تايب",
             "settings.delay": "سرعة الكتابة الأساسية (مللي ثانية)",
@@ -230,6 +240,40 @@ enum KeyNames {
     }
 }
 
+// MARK: - Speech and announcements
+
+enum Voice {
+    /// One synthesizer for the life of the process. A temporary one is released
+    /// as soon as the call returns, and releasing a synthesizer stops the
+    /// utterance it started, so the announcement was cut off or never heard.
+    private static let synthesizer = NSSpeechSynthesizer()
+
+    static var voiceOverRunning: Bool {
+        NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == "com.apple.VoiceOver" }
+    }
+
+    /// Speak through whatever is already talking to the user. With VoiceOver
+    /// running the message is posted as an accessibility announcement, so it
+    /// arrives in the user's own voice and queue instead of a second voice
+    /// talking over the first. Without VoiceOver the system voice speaks, when
+    /// the setting allows speech at all.
+    static func announce(_ text: String, urgent: Bool = false) {
+        guard !text.isEmpty else { return }
+        if voiceOverRunning {
+            let priority = urgent ? NSAccessibilityPriorityLevel.high.rawValue
+                                  : NSAccessibilityPriorityLevel.medium.rawValue
+            DispatchQueue.main.async {
+                NSAccessibility.post(element: NSApp as Any,
+                                     notification: .announcementRequested,
+                                     userInfo: [.announcement: text, .priority: priority])
+            }
+            return
+        }
+        guard Settings.shared.speakStatus else { return }
+        DispatchQueue.main.async { synthesizer.startSpeaking(text) }
+    }
+}
+
 // MARK: - Typer
 
 final class Typer {
@@ -308,17 +352,8 @@ final class Typer {
         }
     }
 
-    /// One synthesizer for the life of the process. The temporary one this
-    /// used to create was released the moment the call returned, and releasing
-    /// a synthesizer stops the utterance it started, so the announcement was
-    /// cut off after the first word or never heard at all.
-    private static let voice = NSSpeechSynthesizer()
-
-    private func speak(_ text: String) {
-        guard Settings.shared.speakStatus else { return }
-        DispatchQueue.main.async {
-            Typer.voice.startSpeaking(text)
-        }
+    private func announce(_ text: String, urgent: Bool = false) {
+        Voice.announce(text, urgent: urgent)
     }
 
     private func run() {
@@ -334,6 +369,7 @@ final class Typer {
                 alert.informativeText = L.t("alert.axBody")
                 alert.addButton(withTitle: L.t("alert.axOpen"))
                 alert.addButton(withTitle: L.t("alert.axLater"))
+                NSApp.activate(ignoringOtherApps: true)
                 if alert.runModal() == .alertFirstButtonReturn {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
                         NSWorkspace.shared.open(url)
@@ -345,7 +381,7 @@ final class Typer {
 
         let pasteboard = NSPasteboard.general
         guard var content = pasteboard.string(forType: .string) else {
-            DispatchQueue.main.async { self.beep(2); self.speak(L.t("alert.empty")) }
+            DispatchQueue.main.async { self.beep(2); self.announce(L.t("alert.empty")) }
             return
         }
 
@@ -360,13 +396,13 @@ final class Typer {
         let characters = Array(content)
         guard !characters.isEmpty else {
             Log.write("Clipboard was empty" + (settings.trimWhitespace ? " after trimming" : ""))
-            DispatchQueue.main.async { self.beep(2); self.speak(L.t("alert.empty")) }
+            DispatchQueue.main.async { self.beep(2); self.announce(L.t("alert.empty")) }
             return
         }
 
         let destination = NSWorkspace.shared.frontmostApplication?.localizedName ?? "app"
         Log.write("Typing \(characters.count) characters into \(destination)")
-        speak(String(format: L.t("speak.start"), characters.count, destination))
+        announce(String(format: L.t("speak.start"), characters.count, destination))
 
         // Give the user a moment to let go of the shortcut keys.
         usleep(300_000)
@@ -418,11 +454,11 @@ final class Typer {
         if stopped {
             Log.write("Stopped after \(typed) of \(characters.count) characters")
             beep(2)
-            speak(L.t("speak.stopped"))
+            announce(L.t("speak.stopped"))
         } else {
             Log.write("Finished \(typed) characters")
             beep(1)
-            speak(L.t("speak.done"))
+            announce(L.t("speak.done"))
         }
     }
 
@@ -546,6 +582,9 @@ final class SettingsWindowController: NSObject {
         func row(_ labelText: String, _ control: NSView) -> NSStackView {
             let label = NSTextField(labelWithString: labelText)
             label.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+            // The control carries the same words as its own accessibility
+            // label, so the static text must not be read a second time.
+            label.setAccessibilityElement(false)
             let rowStack = NSStackView(views: [label, control])
             rowStack.orientation = .horizontal
             rowStack.spacing = 8
@@ -555,11 +594,15 @@ final class SettingsWindowController: NSObject {
 
         let delay = NSTextField(string: String(Int(settings.baseDelay)))
         delay.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        // Labelled on the control itself: VoiceOver then says "Base delay in
+        // milliseconds, text field" instead of just "text field".
+        delay.setAccessibilityLabel(L.t("ax.settings.delay"))
         delayField = delay
         stack.addArrangedSubview(row(L.t("settings.delay"), delay))
 
         let maxDelay = NSTextField(string: String(Int(settings.maxDelay)))
         maxDelay.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        maxDelay.setAccessibilityLabel(L.t("ax.settings.maxDelay"))
         maxDelayField = maxDelay
         stack.addArrangedSubview(row(L.t("settings.maxDelay"), maxDelay))
 
@@ -598,11 +641,15 @@ final class SettingsWindowController: NSObject {
         language.selectItem(at: settings.language == "AR" ? 1 : 0)
         language.target = self
         language.action = #selector(languageChanged(_:))
+        language.setAccessibilityLabel(L.t("ax.settings.language"))
         languagePopup = language
         stack.addArrangedSubview(row(L.t("settings.language"), language))
 
         let hotkeyButton = NSButton(title: settings.describeHotkey(), target: self, action: #selector(recordHotkey(_:)))
         hotkeyButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 140).isActive = true
+        hotkeyButton.setAccessibilityLabel(L.t("ax.settings.hotkey"))
+        hotkeyButton.setAccessibilityValue(settings.describeHotkey())
+        hotkeyButton.setAccessibilityHelp(L.t("ax.settings.recordHelp"))
         self.hotkeyButton = hotkeyButton
         stack.addArrangedSubview(row(L.t("settings.hotkey"), hotkeyButton))
 
@@ -629,6 +676,8 @@ final class SettingsWindowController: NSObject {
         }
 
         win.contentView = content
+        // Tab starts at the first field rather than wherever AppKit lands.
+        win.initialFirstResponder = delay
         win.center()
         win.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -649,6 +698,9 @@ final class SettingsWindowController: NSObject {
     @objc private func recordHotkey(_ sender: NSButton) {
         guard monitor == nil else { stopRecording(); return }
         sender.title = L.t("settings.recording")
+        sender.setAccessibilityValue(L.t("settings.recording"))
+        // The title change is not announced on its own, so say it.
+        Voice.announce(L.t("settings.recording"))
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
             self?.capture(event)
             return nil
@@ -662,6 +714,7 @@ final class SettingsWindowController: NSObject {
         }
         if let button = hotkeyButton {
             button.title = describe(pendingKeyCode, pendingModifiers)
+            button.setAccessibilityValue(describe(pendingKeyCode, pendingModifiers))
         }
     }
 
@@ -711,6 +764,7 @@ final class SettingsWindowController: NSObject {
                 alert.messageText = L.t("alert.hotkeyTitle")
                 alert.informativeText = L.t("alert.hotkeyBody")
                 alert.addButton(withTitle: "OK")
+                NSApp.activate(ignoringOtherApps: true)
                 alert.runModal()
                 pendingKeyCode = previousKeyCode
                 pendingModifiers = previousModifiers
