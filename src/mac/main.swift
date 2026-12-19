@@ -97,7 +97,7 @@ enum L {
             "settings.title": "ClipType - الإعدادات",
             "settings.delay": "سرعة الكتابة الأساسية (مللي ثانية)",
             "settings.maxDelay": "أقصى تأخير للكتابة العشوائية (مللي ثانية)",
-            "settings.random": "تفعيل الكتابة العشوائية (تخطي حماية الروبوتات)",
+            "settings.random": "تفعيل الكتابة العشوائية (توقيت غير منتظم)",
             "settings.smart": "توقف قصير عند علامات الترقيم يحاكي الكتابة البشرية (Smart Punctuation)",
             "settings.wipe": "مسح الحافظة أمنيًا بعد الانتهاء (Secure Wipe)",
             "settings.trim": "حذف المسافات الزائدة من الأطراف",
