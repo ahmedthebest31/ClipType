@@ -608,17 +608,8 @@ SaveAndClose(*) {
         }
     }
 
-    IniWrite(SavedDelay, IniFile, "Settings", "Delay")
-    IniWrite(SavedMax, IniFile, "Settings", "MaxDelay")
-    IniWrite(SavedHk, IniFile, "Settings", "Hotkey")
-    IniWrite(SavedSound, IniFile, "Settings", "Sounds")
-    IniWrite(SavedSpeak, IniFile, "Settings", "Speak")
-    IniWrite(SavedTrim, IniFile, "Settings", "TrimSpaces")
-    IniWrite(SavedRand, IniFile, "Settings", "UseRandom")
-    IniWrite(SavedAdmin, IniFile, "Settings", "RunAsAdmin")
-    IniWrite(SavedWipe, IniFile, "Settings", "SecureWipe")
-    IniWrite(SavedSmart, IniFile, "Settings", "SmartPunct")
-
+    ; Apply to memory first, so this session behaves the way the user asked
+    ; even if the write below fails, then persist.
     TypingDelay := SavedDelay
     MaxDelay := SavedMax
     PlaySounds := SavedSound
@@ -630,10 +621,36 @@ SaveAndClose(*) {
     SmartPunct := SavedSmart
     AutoStart := SavedStart
 
-    ManageStartup(SavedStart)
+    ; Writing the file or the registry can fail: a read-only folder, a policy
+    ; that blocks the Run key. That used to be an unhandled error dialog shown
+    ; after the window had already closed, and the app said "saved" anyway.
+    SaveError := ""
+    try {
+        IniWrite(SavedDelay, IniFile, "Settings", "Delay")
+        IniWrite(SavedMax, IniFile, "Settings", "MaxDelay")
+        IniWrite(SavedHk, IniFile, "Settings", "Hotkey")
+        IniWrite(SavedSound, IniFile, "Settings", "Sounds")
+        IniWrite(SavedSpeak, IniFile, "Settings", "Speak")
+        IniWrite(SavedTrim, IniFile, "Settings", "TrimSpaces")
+        IniWrite(SavedRand, IniFile, "Settings", "UseRandom")
+        IniWrite(SavedAdmin, IniFile, "Settings", "RunAsAdmin")
+        IniWrite(SavedWipe, IniFile, "Settings", "SecureWipe")
+        IniWrite(SavedSmart, IniFile, "Settings", "SmartPunct")
+        ManageStartup(SavedStart)
+    } catch as err {
+        SaveError := err.Message
+    }
+
     MyGui.Destroy()
-    Tone("done")
-    Log("Settings saved: delay=" . TypingDelay . " random=" . UseRandom . " smart=" . SmartPunct . " wipe=" . SecureWipe . " speak=" . SpeakStatus)
+
+    if (SaveError != "") {
+        Log("Settings applied but not saved: " . SaveError)
+        Tone("error")
+        MsgBox(Lang["Msg_SaveFailed"], AppName, 16)
+    } else {
+        Tone("done")
+        Log("Settings saved: delay=" . TypingDelay . " random=" . UseRandom . " smart=" . SmartPunct . " wipe=" . SecureWipe . " speak=" . SpeakStatus)
+    }
 
     if (SavedAdmin and SavedStart) {
         MsgBox(Lang["Msg_AdminStartupWarn"], AppName, 48)
@@ -784,6 +801,7 @@ SetupLanguage() {
         Lang["Btn_Cancel"] := "إل&غاء"
         Lang["Msg_InvalidHk"] := "الرجاء اختيار اختصار صحيح!"
         Lang["Msg_InvalidDelay"] := "السرعة لازم تكون رقم بين 0 و 2000 مللي ثانية."
+        Lang["Msg_SaveFailed"] := "تم تطبيق الإعدادات لكن لم يتم حفظها على القرص، فهترجع زي ما كانت بعد إعادة التشغيل. راجع ملف السجل."
         Lang["Msg_HkFail"] := "فشل تفعيل الاختصار! محجوز لبرنامج آخر."
         Lang["Msg_AdminFail"] := "فشل التشغيل كمسؤول. البرنامج هيشتغل بصلاحيات عادية ومش هيقدر يكتب في البرامج المحمية."
         Lang["Msg_RestartAdmin"] := "تم حفظ الإعدادات. يرجى إعادة تشغيل البرنامج لتطبيق صلاحيات المسؤول."
@@ -821,6 +839,7 @@ SetupLanguage() {
         Lang["Btn_Cancel"] := "&Cancel"
         Lang["Msg_InvalidHk"] := "Please set a valid hotkey!"
         Lang["Msg_InvalidDelay"] := "The delays must be numbers between 0 and 2000 milliseconds."
+        Lang["Msg_SaveFailed"] := "The settings were applied but could not be written to disk, so they will be back to the old ones after a restart. See the log file."
         Lang["Msg_HkFail"] := "Failed to register hotkey! Used by another app."
         Lang["Msg_AdminFail"] := "Failed to elevate. ClipType will run normally but won't type inside Admin-level windows."
         Lang["Msg_RestartAdmin"] := "Settings saved. Please restart the app to apply Admin privileges."
