@@ -334,8 +334,15 @@ TypeText(ClipContent) {
         Tone("done")
         Announce(Lang["Msg_Done"])
         if (SecureWipe) {
-            try A_Clipboard := ""
-            Log("Clipboard wiped")
+            ; The log line used to be outside the try, so a clipboard that
+            ; another app had locked was reported as wiped while the text
+            ; was still on it.
+            try {
+                A_Clipboard := ""
+                Log("Clipboard wiped")
+            } catch as err {
+                Log("Clipboard wipe failed: " . err.Message)
+            }
         }
         SetTrayState("ready")
     }
