@@ -391,7 +391,7 @@ FriendlyHotkey(hk) {
 }
 
 InitTrayMenu(StatusText := "") {
-    Global Lang, IsPaused, SettingsHotkey, LogFile
+    Global Lang, IsPaused, SettingsHotkey
     if (StatusText = "")
         StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
 
@@ -558,7 +558,7 @@ CaptureGuiValues() {
 }
 
 ChangeLang(NewLang) {
-    Global CurrentLang, IniFile, GuiSeed, MyGui
+    Global CurrentLang, IniFile, GuiSeed
     if (NewLang = CurrentLang) {
         ShowGui()
         return
