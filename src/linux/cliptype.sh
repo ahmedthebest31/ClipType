@@ -5,7 +5,7 @@
 #  Version: 0.0.0-dev
 #  Author: Ahmed Samy El-khouly
 #  Copyright (c) 2026 Ahmed Samy El-khouly
-#  License: MIT
+#  License: GPL-3.0
 #
 #  Backends (chosen automatically, override with --backend):
 #    xdotool  X11. Types any Unicode character.

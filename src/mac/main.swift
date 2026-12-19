@@ -4,7 +4,7 @@
 //  Version: 0.0.0-dev
 //  Author: Ahmed Samy El-khouly
 //  Copyright (c) 2026 Ahmed Samy El-khouly
-//  License: MIT
+//  License: GPL-3.0
 //
 //  A menu bar app: no Dock icon, no window at launch. It needs the
 //  Accessibility permission to send keystrokes; the global hotkey itself works

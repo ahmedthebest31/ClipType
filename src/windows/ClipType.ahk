@@ -14,7 +14,7 @@ Persistent
 ;  (Windows)
 ;  Version 0.0.0-dev
 ;  Author: Ahmed Samy El-khouly
-;  License: MIT
+;  License: GPL-3.0
 ;
 ;  A tray app for people who cannot use a mouse: every action is reachable
 ;  from the tray menu and from keyboard shortcuts, and every state is announced

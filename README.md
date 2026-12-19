@@ -1,22 +1,16 @@
 # 📋 ClipType
 
-> **The Ultimate Professional Clipboard Injector**
-> *Simulates native keystrokes to paste text where `Ctrl+V` completely fails.*
+> Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg) ![Version](https://img.shields.io/badge/version-2.0.0-green.svg) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)
+![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg) ![Version](https://img.shields.io/github/v/release/ahmedthebest31/ClipType?style=flat-square) ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg) ![Downloads](https://img.shields.io/github/downloads/ahmedthebest31/ClipType/total?style=flat-square&label=Downloads)
 
 ---
 
-## 📥 Download & Install
+## 📥 Download & install
 
-**Don't want to deal with code?**
-Grab the ready-to-use version for your system from the Releases page:
+[**👉 Download the latest release**](https://github.com/ahmedthebest31/ClipType/releases/latest)
 
-[**👉 Download Latest Release**](https://github.com/ahmedthebest31/ClipType/releases/latest)
-
-### 📦 Install via Winget (Windows)
-
-You can verify and install the official package directly from the command line:
+Windows users can also install with winget:
 
 ```powershell
 winget install AhmedSamy.ClipType
@@ -24,86 +18,89 @@ winget install AhmedSamy.ClipType
 
 ---
 
-## 🚀 Why ClipType? & Key Features
+## 🚀 Why ClipType
 
-Sometimes, `Ctrl+V` just doesn't work—whether you are dealing with a **remote desktop (RDP)**, a **VNC console**, a restricted **password field**, or a legacy terminal.
+`Ctrl+V` is refused in more places than you would expect: a bank's transfer form, an old government portal, a remote desktop console, a password box that blocks the clipboard on purpose. And in a code editor, pasting a block is not the same as typing it: real keystrokes trigger completion, auto-indent and bracket matching, and a paste does not.
 
-**ClipType solves this by "typing" your clipboard content character-by-character, exactly as if you were physically typing it on your keyboard.**
+ClipType types the clipboard instead of pasting it. Every character goes out as a real key press, so the program on the other side sees typing.
 
-### ✨ Core Features
+## 🎯 What it's for
 
-* **🤖 Anti-Bot Evasion (All Platforms):** Bypass strict monitoring systems, government portals, or security systems that block automated inputs.
-  * **Randomized Typing:** Introduces natural, randomized delays between keystrokes to mimic human typing perfectly.
-  * **Smart Punctuation Delay:** Automatically adds realistic human-like pauses when typing punctuation marks (`.`, `,`, `?`, `!`, `:`).
-* **🛡️ Secure Clipboard Wipe:** Protect your sensitive data! Enable this to automatically clear your clipboard from system memory the exact moment the injection finishes.
-* **🎨 Formatting Preservation:** Flawlessly maintains complex formatting, such as Python code indentation and spacing. It automatically fixes broken CRLF/LF line endings and optionally trims unnecessary leading or trailing whitespace.
-* **🛑 Smart Interruption (Windows):** Full control at your fingertips. Press the **"Panic Key" (`Esc`)** to halt typing immediately. Furthermore, typing **automatically stops** if your target window loses focus, preventing you from accidentally typing sensitive data into the wrong chat or window!
-* **🌐 Bilingual Support (Windows):** The intuitive graphical interface fully supports both **English** and **Arabic (العربية)** out of the box.
-* **🔊 Accessibility & Feedback (Windows):** Features a screen-reader friendly interface with helpful audio feedback (beeps) during injection start, progress, and completion.
-* **⚙️ Advanced Configuration (Windows):** Take full control by running ClipType as an **Administrator** (allowing it to inject text into elevated apps) and seamlessly setting it to **Start with Windows**.
+- **Typing into a code editor while recording or editing a video**, where a pasted block looks nothing like typing and autocomplete has to behave.
+- **Terminals**, including an elevated one, where paste is blocked or mangles the text.
+- **Remote desktop and VNC sessions**, where the clipboard often does not travel at all.
+- **Old portals, bank fields and login forms** that refuse paste outright.
 
----
+## ✨ Features
 
-## 🧠 Under the Hood (For Geeks)
+- **⌨️ Types, never pastes.** Real keystrokes, character by character.
+- **🎲 Uneven timing.** Randomised delays between keystrokes instead of a metronome, and optionally a longer pause after `.` `,` `?` `!` `:`. Both are settings.
+- **🛡️ Secure clipboard wipe.** Clear the clipboard the moment typing finishes, so a password does not sit in it. This clears the clipboard itself; a clipboard manager or Windows clipboard history may keep its own copy.
+- **🧩 Formatting survives.** Python indentation and spacing arrive intact, Windows CRLF line endings are fixed on the way out, and leading or trailing whitespace can be trimmed.
+- **🛑 Stop whenever you like.** Escape halts a run on Windows; on every platform, pressing the shortcut again stops it. On Windows and macOS a run also stops by itself if you switch to another window or tab to another field, so it cannot type your password into the wrong place.
+- **🔊 Feedback you can hear.** A tone at the start, at the end and on a stop; progress ticks through a long run on Windows; optional spoken announcements on Windows and macOS, and on macOS those go through VoiceOver when it is running instead of talking over it.
+- **♿ Built to be used without a mouse.** Every action is on a shortcut or a menu, the Windows tray menu states whether ClipType is ready, typing, paused or in error, and the macOS menu bar item and settings window carry VoiceOver labels.
+- **🌍 English and Arabic interface**, mirrored right to left, on Windows and macOS.
+- **⚙️ Settings.** Windows: **Ctrl+Alt+S**, or the tray menu. macOS: the menu bar item. Linux: `cliptype --settings` if zenity or kdialog is installed, or edit the config file.
+- **🪟 Windows extras.** Run as Administrator, for typing into elevated windows; start with Windows; a log at `%LOCALAPPDATA%\ClipType\cliptype.log` for when something misbehaves.
 
-ClipType isn't magic; it's pure, efficient engineering. Here is how it operates natively across different operating systems without relying on bloated libraries:
+## 🪟 Windows
 
-* **🪟 Windows:** Built natively with **AutoHotkey v2**. It creates a hidden buffer and sends robust `SendEvent {Raw}` events, guaranteeing absolute compatibility with virtual machines and stubborn remote sessions. It also auto-elevates to Admin to ensure your global hotkeys always work.
-* **🐧 Linux:** A brilliantly smart Bash script that automatically detects your active display server. It seamlessly uses `wtype` for modern **Wayland** sessions and `xdotool` for classic **X11**, making it entirely distro-agnostic.
-* **🍎 macOS:** Utilizes a highly optimized native **Swift** engine to simulate low-level keystrokes directly into the active application via `CGEvent`. No third-party dependencies required.
+1. Run `ClipType-Windows-x64.exe`.
+2. Put text on the clipboard and press **Ctrl+Shift+V**.
+3. **Ctrl+Alt+S** opens settings: shortcut, delays, pauses, wipe, language, sounds, speech, Run as Admin, Start with Windows.
+4. **Escape** stops a run in progress.
 
----
+The exe is 64-bit, built from AutoHotkey v2 with Ahk2Exe. It does not ask for administrator rights unless you tick Run as Admin, and the shortcut works without them.
 
-## 🛠️ Quick Usage
+## 🐧 Linux
 
-### 🪟 Windows
-
-1. Run `ClipType.exe` (or the `.ahk` script).
-2. Press your configured hotkey (default: **`Ctrl + Shift + V`**) to type your clipboard contents.
-3. **Settings GUI:** Right-click the system tray icon and select **Settings** to access the comprehensive GUI. Configure your hotkey, typing delays, Anti-Bot options, Language, and more!
-
-### 🐧 Linux
-
-1. Ensure the required dependencies are installed (`wtype` and `wl-clipboard` for Wayland, OR `xdotool` and `xclip` for X11).
-2. Execute the script via your terminal:
+- **X11:** `xdotool` and `xclip`.
+- **wlroots Wayland** (sway, Hyprland, river): `wtype` and `wl-clipboard`.
+- **GNOME and KDE Wayland:** neither implements the virtual-keyboard protocol, so ClipType types through a virtual keyboard created with `/dev/uinput`. That needs one setup step:
 
 ```bash
-./cliptype.sh [options]
-
-Options:
-  -d, --delay <ms>      Base typing delay (default: 50)
-  -r, --random <max>    Enable randomized typing with max delay
-  -s, --smart           Enable smart punctuation pauses
-  -w, --wipe            Securely clear clipboard after typing
-  -h, --help            Show this help message
-  -v, --version         Show version info
+sudo ./setup.sh
 ```
 
-*(Tip: Bind the script to a custom global keyboard shortcut in your Desktop Environment for instant access!)*
+It installs a udev rule that gives a dedicated `uinput` group write access to `/dev/uinput`, loads the uinput module at boot, and adds you to that group and no other. It does **not** add you to the `input` group, whose members can read every keyboard and mouse on the machine. `sudo ./setup.sh --uninstall` removes the rule, the group and the membership again.
 
-### 🍎 macOS
-
-1. Compile the Swift script (`swiftc cliptype.swift`) or run it directly.
-2. Execute the binary via your terminal:
+The mechanism is the one [dotool](https://git.sr.ht/~geb/dotool) documents.
 
 ```bash
-./cliptype [options]
-
-Options:
-  --delay <ms>      Base typing delay (default: 50)
-  --random <max>    Enable randomized typing with max delay
-  --smart           Enable smart punctuation pauses
-  --wipe            Securely clear clipboard after typing
+cliptype --check          # what it will use here, and whether the text is typeable
+cliptype                  # type the clipboard
+cliptype -d 50 -s -w      # base delay, punctuation pauses, wipe afterwards
 ```
 
----
+Wayland does not let an ordinary program grab a global shortcut, so bind `cliptype` to a key in your desktop's own keyboard settings.
+
+## 🍎 macOS
+
+1. Download `ClipType-macOS-universal.zip`, unzip it, and drag **ClipType.app** to Applications.
+2. The first launch is blocked by Gatekeeper. Open **System Settings → Privacy & Security**, scroll down, and press **Open Anyway** for ClipType. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/ClipType.app`.
+3. Open **System Settings → Privacy & Security → Accessibility**, add ClipType and switch it on. Without this it can show its menu but cannot type.
+4. ClipType lives in the menu bar (⌨), with no Dock icon. The default shortcut is **⌃⌥⌘V**; the menu has Type Clipboard Now, Stop Typing, Settings and Quit.
+5. `"/Applications/ClipType.app/Contents/MacOS/ClipType" --check` reports the permission and the clipboard without typing anything.
+
+The macOS build is ad-hoc signed, not notarized, because notarizing requires a $99/year Apple Developer subscription, which isn't sustainable yet for a free open-source project. So for now, it is the Open Anyway route. If ClipType saves you time, sponsoring the project helps fund notarization.
+
+There is a **Sponsor** button at the top of the repository page on GitHub.
+
+The macOS build is new: it is built and code-reviewed on every change, but nobody has run it on a Mac yet. If something misbehaves, please open an issue with what you saw, and the log at `~/Library/Logs/ClipType.log`.
+
+## 🧠 Under the hood
+
+- **🪟 Windows:** AutoHotkey v2, compiled to a 64-bit exe with Ahk2Exe. Each character goes out through `SendEvent` in `{Text}` mode, so braces, quotes and Arabic arrive as characters instead of being read as key names.
+- **🐧 Linux:** one Bash script. It picks a backend by testing it rather than by looking for a binary: `xdotool` on X11, `wtype` on wlroots, `dotool` through `/dev/uinput` on GNOME and KDE.
+- **🍎 macOS:** Swift and AppKit, a menu bar app, `CGEvent` for the keystrokes and Carbon's `RegisterEventHotKey` for the shortcut. No third-party dependencies.
 
 ## 🤝 Contributing
 
-Contributions to this project are highly welcome! If you find a bug, have an amazing idea for an improvement, or want to contribute in any other way, please feel free to open an issue or submit a pull request.
+Issues and pull requests are welcome.
 
-> **Note:** Please ensure you use **LF** line endings for Linux/macOS files and **UTF-8 with BOM** for the Windows `.ahk` script.
+> **Note:** please use **LF** line endings for Linux/macOS files and **UTF-8 with BOM** for the Windows `.ahk` script.
 
 ## 📄 License
 
-This project is licensed under the [**MIT License**](/LICENSE).
+ClipType is licensed under the **GNU General Public License v3.0**. See [LICENSE](/LICENSE).
