@@ -477,6 +477,52 @@ settings_dialog() {
     return 1
 }
 
+
+# --- Check -------------------------------------------------------------------
+# Prints what would happen here and exits non-zero if nothing can type.
+report_check() {
+    local backend status=0
+    msg "Session:  $(session_kind)"
+
+    if backend=$(choose_backend "$BACKEND_REQUEST"); then
+        msg "Backend:  $backend"
+    else
+        msg "Backend:  none available"
+        return 1
+    fi
+
+    if ! read_clipboard; then
+        msg "Clipboard: cannot be read"
+        return 1
+    fi
+
+    if [ ! -s "$CLIP_FILE" ]; then
+        msg "Clipboard: empty"
+        return 0
+    fi
+
+    normalize_crlf
+    msg "Clipboard: $(char_count) characters"
+
+    if [ "$backend" = "dotool" ] && has_non_ascii; then
+        local missing
+        if missing=$(dotool_missing_chars); then
+            if [ -n "$missing" ]; then
+                msg "Not typeable with the active keyboard layout: $missing"
+                msg "Switch to a layout that has these characters, or use --backend wtype."
+                status=1
+            else
+                msg "All characters are reachable with the active keyboard layout."
+            fi
+        else
+            msg "Could not check the keyboard layout (dotool --list-x-keys unavailable)."
+            msg "If the text does not appear, switch to a layout that has those characters."
+        fi
+    fi
+
+    return "$status"
+}
+
 # --- Main ---------------------------------------------------------------------
 main() {
     local action="type"
@@ -511,6 +557,14 @@ main() {
         return 1
     fi
 
+    # --check answers "can this work here", which is the question a fresh
+    # install has. It reports the backend first, because a clipboard that
+    # cannot be read says nothing about whether typing would work.
+    if [ "$CHECK_ONLY" -eq 1 ]; then
+        report_check
+        return $?
+    fi
+
     read_clipboard || return 1
 
     if [ ! -s "$CLIP_FILE" ]; then
@@ -523,27 +577,6 @@ main() {
     local backend chars
     chars=$(char_count)
     backend=$(choose_backend "$BACKEND_REQUEST") || return 1
-
-    if [ "$CHECK_ONLY" -eq 1 ]; then
-        msg "Session:  $(session_kind)"
-        msg "Backend:  $backend"
-        msg "Clipboard: $chars characters"
-        if [ "$backend" = "dotool" ] && has_non_ascii; then
-            local missing
-            if missing=$(dotool_missing_chars); then
-                if [ -n "$missing" ]; then
-                    msg "Not typeable with the active keyboard layout: $missing"
-                    msg "Switch to a layout that has these characters, or use --backend wtype."
-                else
-                    msg "All characters are reachable with the active keyboard layout."
-                fi
-            else
-                msg "Could not check the keyboard layout (dotool --list-x-keys unavailable)."
-                msg "If the text does not appear, switch to a layout that has those characters."
-            fi
-        fi
-        return 0
-    fi
 
     note "Typing $chars characters with $backend..."
 
