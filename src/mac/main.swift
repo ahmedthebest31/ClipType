@@ -1,6 +1,6 @@
 // ==============================================================================
 //  ClipType - types clipboard text character by character (macOS)
-//  Version: 2.1.0
+//  Version: 0.0.0-dev
 //  Author: Ahmed Samy
 //  License: MIT
 //
@@ -12,6 +12,11 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
+
+/// Stamped by scripts/version.sh from the git tag, so the number in the app is
+/// the number that was built. The literal below is only what an unstamped
+/// source tree reports.
+let ClipTypeVersion = "0.0.0-dev"
 
 // MARK: - Localisation
 
@@ -971,7 +976,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 """)
                 exit(0)
             case "--version":
-                print("ClipType v2.1.0")
+                print("ClipType " + ClipTypeVersion)
                 exit(0)
             default:
                 print("Unknown parameter: \(args[index])")

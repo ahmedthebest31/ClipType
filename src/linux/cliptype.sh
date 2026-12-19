@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  ClipType - types clipboard text character by character (Linux)
-#  Version: 2.1.0
+#  Version: 0.0.0-dev
 #  Author: Ahmed Samy
 #  License: MIT
 #
@@ -20,7 +20,7 @@
 
 set -uo pipefail
 
-VERSION="2.1.0"
+VERSION="0.0.0-dev"
 PROG="${0##*/}"
 
 # --- Defaults (config file overrides these, flags override the config) --------

@@ -1,6 +1,6 @@
 ﻿;@Ahk2Exe-SetName ClipType
 ;@Ahk2Exe-SetDescription ClipType - types clipboard text character by character
-;@Ahk2Exe-SetVersion 2.1.1
+;@Ahk2Exe-SetVersion 0.0.0.0
 ;@Ahk2Exe-SetCopyright Copyright (c) 2026 Ahmed Samy
 ;@Ahk2Exe-SetCompanyName Ahmed Samy
 ;@Ahk2Exe-SetOrigFilename ClipType.exe
@@ -11,7 +11,7 @@ Persistent
 
 ; ==============================================================================
 ;  ClipType - types clipboard text character by character (Windows)
-;  Version 2.1.1
+;  Version 0.0.0-dev
 ;  Author: Ahmed Samy
 ;  License: MIT
 ;
@@ -21,7 +21,7 @@ Persistent
 ; ==============================================================================
 
 Global AppName := "ClipType"
-Global Version := "2.1.1"
+Global Version := "0.0.0-dev"
 Global IniFile := A_ScriptDir . "\settings.ini"
 Global LogFile := InitLogPath()
 

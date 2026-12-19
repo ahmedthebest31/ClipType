@@ -12,11 +12,50 @@ permissions:
   contents: read
 
 jobs:
+  linux:
+    name: Linux script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Tags, so scripts/version.sh can read the release version.
+          fetch-depth: 0
+
+      - name: Stamp the version from the tag
+        run: bash scripts/version.sh stamp
+
+      - name: Check the three platforms agree on the version
+        run: bash scripts/version.sh check
+
+      - name: Check the scripts parse
+        run: |
+          for script in src/linux/cliptype.sh src/linux/setup.sh src/linux/install.sh scripts/version.sh; do
+            bash -n "$script"
+            echo "ok: $script"
+          done
+
+      - name: Check the script reports the stamped version
+        run: |
+          expected="$(bash scripts/version.sh print)"
+          actual="$(bash src/linux/cliptype.sh --version | head -1)"
+          echo "expected: ClipType $expected"
+          echo "actual:   $actual"
+          [ "$actual" = "ClipType $expected" ] || { echo "the script does not report the stamped version"; exit 1; }
+          bash src/linux/cliptype.sh --version | grep -q 'Copyright (c) 2026 Ahmed Samy' || { echo "the copyright line is missing"; exit 1; }
+
   macos:
     name: macOS app (universal)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stamp the version from the tag
+        run: bash scripts/version.sh stamp
+
+      - name: Check the three platforms agree on the version
+        run: bash scripts/version.sh check
 
       - name: Build ClipType.app
         run: |
@@ -29,9 +68,21 @@ jobs:
           lipo -info "$BIN"
           lipo -info "$BIN" | grep -Eq 'x86_64 arm64|arm64 x86_64' || { echo "not a universal binary"; exit 1; }
           codesign -dv build/ClipType.app 2>&1 | head -6
+          codesign --verify --strict build/ClipType.app
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ClipType.app/Contents/Info.plist
           /usr/libexec/PlistBuddy -c 'Print :LSUIElement' build/ClipType.app/Contents/Info.plist
-          codesign --verify --strict build/ClipType.app
+
+      - name: Check the bundle carries the stamped version
+        run: |
+          short="$(bash scripts/version.sh short)"
+          numeric="$(bash scripts/version.sh numeric)"
+          display="$(bash scripts/version.sh print)"
+          in_plist="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/ClipType.app/Contents/Info.plist)"
+          in_plist_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/ClipType.app/Contents/Info.plist)"
+          echo "expected: $short / $numeric, in the bundle: $in_plist / $in_plist_build"
+          [ "$in_plist" = "$short" ] || { echo "CFBundleShortVersionString does not match"; exit 1; }
+          [ "$in_plist_build" = "$numeric" ] || { echo "CFBundleVersion does not match"; exit 1; }
+          grep -aq "$display" build/ClipType.app/Contents/MacOS/ClipType || { echo "the binary does not contain $display"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -44,6 +95,16 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stamp the version from the tag
+        shell: bash
+        run: bash scripts/version.sh stamp
+
+      - name: Check the three platforms agree on the version
+        shell: bash
+        run: bash scripts/version.sh check
 
       - name: Fetch AutoHotkey v2.0.23 and Ahk2Exe
         shell: pwsh
@@ -83,7 +144,7 @@ jobs:
           if (-not (Test-Path 'dist\ClipType-Windows-x64.exe')) { throw 'Ahk2Exe produced no output' }
           Get-Item 'dist\ClipType-Windows-x64.exe' | Select-Object Name, Length
 
-      - name: Verify the exe really is 64-bit
+      - name: Verify the exe is really 64-bit and carries the stamped version
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -92,6 +153,16 @@ jobs:
           $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
           'PE machine: 0x{0:X4} (0x8664 is x86-64)' -f $machine
           if ($machine -ne 0x8664) { throw ('Not a 64-bit x86-64 PE, machine is 0x{0:X4}' -f $machine) }
+
+          $expected = (bash scripts/version.sh numeric).Trim()
+          $info = (Get-Item 'dist\ClipType-Windows-x64.exe').VersionInfo
+          "expected file version: $expected"
+          "in the exe:            $($info.FileVersion)"
+          if ($info.FileVersion -ne $expected) { throw 'the exe does not carry the stamped file version' }
+          "product:               $($info.ProductName)"
+          "company:               $($info.CompanyName)"
+          if ($info.CompanyName -ne 'Ahmed Samy') { throw 'the company name is not the public name' }
+          if ($info.ProductName -ne 'ClipType') { throw 'the product name is not ClipType' }
 
       - uses: actions/upload-artifact@v4
         with:
