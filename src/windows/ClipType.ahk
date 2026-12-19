@@ -1,6 +1,6 @@
 ﻿;@Ahk2Exe-SetName ClipType
 ;@Ahk2Exe-SetDescription ClipType - types clipboard text character by character
-;@Ahk2Exe-SetVersion 2.1.0
+;@Ahk2Exe-SetVersion 2.1.1
 ;@Ahk2Exe-SetCopyright Copyright (c) 2026 Ahmed Samy
 ;@Ahk2Exe-SetCompanyName Ahmed Samy
 ;@Ahk2Exe-SetOrigFilename ClipType.exe
@@ -11,7 +11,7 @@ Persistent
 
 ; ==============================================================================
 ;  ClipType - types clipboard text character by character (Windows)
-;  Version 2.1.0
+;  Version 2.1.1
 ;  Author: Ahmed Samy
 ;  License: MIT
 ;
@@ -21,7 +21,7 @@ Persistent
 ; ==============================================================================
 
 Global AppName := "ClipType"
-Global Version := "2.1.0"
+Global Version := "2.1.1"
 Global IniFile := A_ScriptDir . "\settings.ini"
 Global LogFile := InitLogPath()
 
@@ -196,6 +196,27 @@ InjectClipboard(hk := "") {
     ClipContent := StrReplace(ClipContent, "`r`n", "`n")
     ClipContent := StrReplace(ClipContent, "`r", "`n")
 
+    ; Nothing below may raise an unhandled error: AutoHotkey answers one with a
+    ; dialog, and that dialog takes the focus away from the window being typed
+    ; into. A failed call inside the run has to be a log line and a tone.
+    try {
+        TypeText(ClipContent)
+    } catch as err {
+        Log("Run failed: " . err.Message . " (line " . err.Line . ")")
+        Tone("error")
+        Announce(Lang["Msg_Failed"])
+        SetTrayState("stopped")
+    }
+
+    IsRunning := False
+    PauseRequested := False
+    StopTyping := False
+}
+
+TypeText(ClipContent) {
+    Global StopTyping, IsRunning, PauseRequested, TypingDelay, MaxDelay, UseRandom
+    Global TrimSpaces, PlaySounds, SecureWipe, SmartPunct, Lang
+
     TotalChars := StrLen(ClipContent)
     TargetSig := FocusSignature()
     TargetTitle := ActiveTitle()
@@ -209,9 +230,14 @@ InjectClipboard(hk := "") {
     IsRunning := True
     SetTrayState("typing")
 
-    ; Our own Sleep is the pacing; AutoHotkey's default 10 ms per keystroke
-    ; would silently turn a 50 ms delay into 60 and a 0 into 10.
-    SetKeyDelay(0, -1, "Event")
+    ; The loop sends with SendEvent, which obeys SetKeyDelay; SendInput ignores
+    ; it, so the mode is made explicit. AutoHotkey's default delay is 10 ms per
+    ; keystroke, which would turn a 50 ms setting into 60 and a 0 into 10, so
+    ; it is cleared here and the pacing is ours. This has to happen inside the
+    ; run: every new hotkey thread starts from the default again. The third
+    ; parameter of SetKeyDelay only ever takes "Play", never "Event".
+    SendMode("Event")
+    SetKeyDelay(0, -1)
 
     Step := Max(1, Floor(TotalChars / 10))
     Index := 0
@@ -263,7 +289,7 @@ InjectClipboard(hk := "") {
         ; from the window being typed into.
         ErrorText := err.Message
         StopTyping := True
-        Log("Typing error after " . Index . " characters: " . ErrorText)
+        Log("Typing error after " . Index . " characters: " . ErrorText . " (line " . err.Line . ")")
     }
 
     Elapsed := Round((A_TickCount - Started) / 1000, 1)
@@ -289,12 +315,8 @@ InjectClipboard(hk := "") {
         }
         SetTrayState("ready")
     }
-
-    StopTyping := False
 }
 
-; Esc stops a run. It is a plain key press, so it works even while the app is
-; busy typing and cannot answer its menu.
 #HotIf !StopTyping
 ~Esc:: {
     Global StopTyping, IsRunning
