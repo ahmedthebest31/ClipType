@@ -357,9 +357,14 @@ sleep_ms() {
 
 # Walk the clipboard character by character (read -N1 returns newlines too,
 # unlike read -n1) and send it through the backend.
-#   $1 backend   $2 "stream" writes dotool commands to stdout, "run" calls it
+#
+# Every pause below happens here, in the process feeding the backend, so the
+# same timing applies whichever backend is in use. For dotool that process is
+# the generator on the pipe: dotool blocks reading stdin while the generator
+# sleeps, which is the pattern dotool's own man page shows.
+#   $1 backend
 type_all() {
-    local backend="$1" mode="$2"
+    local backend="$1"
     local char run="" limit pause
 
     while IFS= read -rN1 char; do
@@ -377,7 +382,7 @@ type_all() {
                 esac
                 pause=$DELAY
                 [ "$RANDOM_DELAY" -eq 1 ] && pause=$(random_between "$DELAY" "$MAX_DELAY")
-                [ "$mode" = run ] && sleep_ms "$pause"
+                sleep_ms "$pause"
                 continue
                 ;;
         esac
@@ -389,7 +394,7 @@ type_all() {
                 .|,|'?'|'!'|:)
                     emit_text "$run" "$backend" || return 1
                     run=""
-                    [ "$mode" = run ] && sleep_ms 400
+                    sleep_ms 400
                     continue
                     ;;
             esac
@@ -400,7 +405,7 @@ type_all() {
             if [ "${#run}" -ge "$limit" ]; then
                 emit_text "$run" "$backend" || return 1
                 run=""
-                [ "$mode" = run ] && sleep_ms "$(random_between "$DELAY" "$MAX_DELAY")"
+                sleep_ms "$(random_between "$DELAY" "$MAX_DELAY")"
             fi
         fi
     done < "$CLIP_FILE"
@@ -413,7 +418,7 @@ type_dotool() {
     # One dotool process for the whole run: the generator sleeps between
     # actions, so timing is exact and nothing is forked per character.
     local status
-    { printf 'typedelay %s\n' "$DELAY"; type_all dotool stream; } | dotool >/dev/null 2>&1
+    { printf 'typedelay %s\n' "$DELAY"; type_all dotool; } | dotool >/dev/null 2>&1
     status=${PIPESTATUS[1]}
     return "$status"
 }
@@ -421,8 +426,8 @@ type_dotool() {
 type_with_backend() {
     case "$1" in
         dotool)  type_dotool ;;
-        wtype)   type_all wtype run ;;
-        xdotool) type_all xdotool run ;;
+        wtype)   type_all wtype ;;
+        xdotool) type_all xdotool ;;
         *)       return 1 ;;
     esac
 }
