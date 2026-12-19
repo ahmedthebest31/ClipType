@@ -141,6 +141,23 @@ FocusSignature() {
     return Format("{:x}|{:x}", hwnd, focus)
 }
 
+; Two signatures match when the window is the same and, when both report a
+; focused control, that control is the same. Electron apps such as VS Code
+; often report no focused control at all; comparing that empty handle against
+; a real one would stop a run that is fine, so an unknown handle only compares
+; the window.
+SameTarget(a, b) {
+    if (a = "" || b = "")
+        return a = b
+    if (SubStr(a, 1, InStr(a, "|") - 1) != SubStr(b, 1, InStr(b, "|") - 1))
+        return False
+    fa := SubStr(a, InStr(a, "|") + 1)
+    fb := SubStr(b, InStr(b, "|") + 1)
+    if (fa = "0" || fb = "0")
+        return True
+    return fa = fb
+}
+
 ActiveTitle() {
     title := ""
     try title := WinGetTitle("A")
@@ -252,14 +269,14 @@ TypeText(ClipContent) {
             ; Pause holds the run where it is; focus changes still stop it.
             while (PauseRequested && !StopTyping) {
                 Sleep(100)
-                if (FocusSignature() != TargetSig)
+                if (!SameTarget(FocusSignature(), TargetSig))
                     StopTyping := True
             }
             if (StopTyping)
                 break
 
             ; Check often enough to catch a Tab to the next field.
-            if (Mod(Index, 8) = 0 && FocusSignature() != TargetSig) {
+            if (Mod(Index, 8) = 0 && !SameTarget(FocusSignature(), TargetSig)) {
                 Log("Focus changed after " . Index . " characters; stopping")
                 StopTyping := True
                 break
