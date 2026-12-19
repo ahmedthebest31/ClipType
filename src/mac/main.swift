@@ -1,8 +1,8 @@
 // ==============================================================================
 //  ClipType - types clipboard text character by character (macOS)
 //  Version: 0.0.0-dev
-//  Author: Ahmed Samy
-//  Copyright (c) 2026 Ahmed Samy
+//  Author: Ahmed Samy El-khouly
+//  Copyright (c) 2026 Ahmed Samy El-khouly
 //  License: MIT
 //
 //  A menu bar app: no Dock icon, no window at launch. It needs the
@@ -986,7 +986,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 exit(0)
             case "--version":
                 print("ClipType " + ClipTypeVersion)
-                print("Copyright (c) 2026 Ahmed Samy")
+                print("Copyright (c) 2026 Ahmed Samy El-khouly")
                 exit(0)
             default:
                 print("Unknown parameter: \(args[index])")

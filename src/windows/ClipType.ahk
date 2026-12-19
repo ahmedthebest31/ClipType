@@ -1,8 +1,8 @@
 ﻿;@Ahk2Exe-SetName ClipType
 ;@Ahk2Exe-SetDescription ClipType - types clipboard text character by character
 ;@Ahk2Exe-SetVersion 0.0.0.0
-;@Ahk2Exe-SetCopyright Copyright (c) 2026 Ahmed Samy
-;@Ahk2Exe-SetCompanyName Ahmed Samy
+;@Ahk2Exe-SetCopyright Copyright (c) 2026 Ahmed Samy El-khouly
+;@Ahk2Exe-SetCompanyName Ahmed Samy El-khouly
 ;@Ahk2Exe-SetOrigFilename ClipType.exe
 #Requires AutoHotkey v2.0
 #SingleInstance Force
@@ -12,7 +12,7 @@ Persistent
 ; ==============================================================================
 ;  ClipType - types clipboard text character by character (Windows)
 ;  Version 0.0.0-dev
-;  Author: Ahmed Samy
+;  Author: Ahmed Samy El-khouly
 ;  License: MIT
 ;
 ;  A tray app for people who cannot use a mouse: every action is reachable

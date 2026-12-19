@@ -41,7 +41,7 @@ jobs:
           echo "expected: ClipType $expected"
           echo "actual:   $actual"
           [ "$actual" = "ClipType $expected" ] || { echo "the script does not report the stamped version"; exit 1; }
-          bash src/linux/cliptype.sh --version | grep -q 'Copyright (c) 2026 Ahmed Samy' || { echo "the copyright line is missing"; exit 1; }
+          bash src/linux/cliptype.sh --version | grep -q 'Copyright (c) 2026 Ahmed Samy El-khouly' || { echo "the copyright line is missing"; exit 1; }
 
   macos:
     name: macOS app (universal)
@@ -86,7 +86,7 @@ jobs:
           # disagree. Do not try to grep the version out of the binary: Swift
           # stores short string literals inline rather than as C strings, so a
           # version like 3.0.0 is genuinely not in there as contiguous bytes.
-          /usr/libexec/PlistBuddy -c 'Print :NSHumanReadableCopyright' build/ClipType.app/Contents/Info.plist | grep -q 'Ahmed Samy' || { echo "the copyright line is missing"; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :NSHumanReadableCopyright' build/ClipType.app/Contents/Info.plist | grep -q 'Ahmed Samy El-khouly' || { echo "the copyright line is missing"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -165,7 +165,7 @@ jobs:
           if ($info.FileVersion -ne $expected) { throw 'the exe does not carry the stamped file version' }
           "product:               $($info.ProductName)"
           "company:               $($info.CompanyName)"
-          if ($info.CompanyName -ne 'Ahmed Samy') { throw 'the company name is not the public name' }
+          if ($info.CompanyName -ne 'Ahmed Samy El-khouly') { throw 'the company name is not his name' }
           if ($info.ProductName -ne 'ClipType') { throw 'the product name is not ClipType' }
 
       - uses: actions/upload-artifact@v4
