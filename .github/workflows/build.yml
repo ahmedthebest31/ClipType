@@ -5,6 +5,8 @@ on:
     branches:
       - main
       - 'fix/**'
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 
@@ -42,6 +44,19 @@ jobs:
           echo "actual:   $actual"
           [ "$actual" = "ClipType $expected" ] || { echo "the script does not report the stamped version"; exit 1; }
           bash src/linux/cliptype.sh --version | grep -q 'Copyright (c) 2026 Ahmed Samy El-khouly' || { echo "the copyright line is missing"; exit 1; }
+
+      - name: Package the Linux installer
+        run: |
+          mkdir -p dist
+          tar --owner=0 --group=0 --numeric-owner -czf dist/ClipType-Linux-Installer.tar.gz \
+            -C src/linux cliptype.sh setup.sh install.sh
+          tar -tzvf dist/ClipType-Linux-Installer.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipType-Linux-Installer
+          path: dist/ClipType-Linux-Installer.tar.gz
+          if-no-files-found: error
 
   macos:
     name: macOS app (universal)
@@ -175,3 +190,45 @@ jobs:
           name: ClipType-Windows-x64
           path: dist/ClipType-Windows-x64.exe
           if-no-files-found: error
+
+  release:
+    name: Release
+    # Only a tag publishes. Branch pushes stay read-only.
+    needs: [linux, macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect every artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Write checksums.txt
+        run: |
+          cd assets
+          sha256sum -- * > checksums.txt
+          cat checksums.txt
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          notes=".github/release-notes/${tag#v}.md"
+          if [ ! -f "$notes" ]; then
+            echo "missing release notes: $notes"
+            exit 1
+          fi
+          gh release create "$tag" \
+            --title "$tag" \
+            --notes-file "$notes" \
+            --verify-tag \
+            assets/*
