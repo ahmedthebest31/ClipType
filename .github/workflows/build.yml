@@ -1,0 +1,234 @@
+name: build
+
+on:
+  push:
+    branches:
+      - main
+      - 'fix/**'
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Tags, so scripts/version.sh can read the release version.
+          fetch-depth: 0
+
+      - name: Stamp the version from the tag
+        run: bash scripts/version.sh stamp
+
+      - name: Check the three platforms agree on the version
+        run: bash scripts/version.sh check
+
+      - name: Check the scripts parse
+        run: |
+          for script in src/linux/cliptype.sh src/linux/setup.sh src/linux/install.sh scripts/version.sh; do
+            bash -n "$script"
+            echo "ok: $script"
+          done
+
+      - name: Check the script reports the stamped version
+        run: |
+          expected="$(bash scripts/version.sh print)"
+          actual="$(bash src/linux/cliptype.sh --version | head -1)"
+          echo "expected: ClipType $expected"
+          echo "actual:   $actual"
+          [ "$actual" = "ClipType $expected" ] || { echo "the script does not report the stamped version"; exit 1; }
+          bash src/linux/cliptype.sh --version | grep -q 'Copyright (c) 2026 Ahmed Samy El-khouly' || { echo "the copyright line is missing"; exit 1; }
+
+      - name: Package the Linux installer
+        run: |
+          mkdir -p dist
+          tar --owner=0 --group=0 --numeric-owner -czf dist/ClipType-Linux-Installer.tar.gz \
+            -C src/linux cliptype.sh setup.sh install.sh
+          tar -tzvf dist/ClipType-Linux-Installer.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipType-Linux-Installer
+          path: dist/ClipType-Linux-Installer.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: macOS app (universal)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stamp the version from the tag
+        run: bash scripts/version.sh stamp
+
+      - name: Check the three platforms agree on the version
+        run: bash scripts/version.sh check
+
+      - name: Build ClipType.app
+        run: |
+          chmod +x src/mac/build.sh
+          OUT_DIR="$PWD/build" ./src/mac/build.sh
+
+      - name: Check the bundle
+        run: |
+          BIN=build/ClipType.app/Contents/MacOS/ClipType
+          lipo -info "$BIN"
+          lipo -info "$BIN" | grep -Eq 'x86_64 arm64|arm64 x86_64' || { echo "not a universal binary"; exit 1; }
+          codesign -dv build/ClipType.app 2>&1 | head -6
+          codesign --verify --strict build/ClipType.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/ClipType.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :LSUIElement' build/ClipType.app/Contents/Info.plist
+
+      - name: Check the bundle carries the stamped version
+        run: |
+          short="$(bash scripts/version.sh short)"
+          numeric="$(bash scripts/version.sh numeric)"
+          in_plist="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/ClipType.app/Contents/Info.plist)"
+          in_plist_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/ClipType.app/Contents/Info.plist)"
+          echo "expected: $short / $numeric, in the bundle: $in_plist / $in_plist_build"
+          [ "$in_plist" = "$short" ] || { echo "CFBundleShortVersionString does not match"; exit 1; }
+          [ "$in_plist_build" = "$numeric" ] || { echo "CFBundleVersion does not match"; exit 1; }
+          # The bundle's plist is what macOS reports for the app, and it is
+          # stamped from the same run as the Swift constant, so the two cannot
+          # disagree. Do not try to grep the version out of the binary: Swift
+          # stores short string literals inline rather than as C strings, so a
+          # version like 3.0.0 is genuinely not in there as contiguous bytes.
+          /usr/libexec/PlistBuddy -c 'Print :NSHumanReadableCopyright' build/ClipType.app/Contents/Info.plist | grep -q 'Ahmed Samy El-khouly' || { echo "the copyright line is missing"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipType-macOS-universal
+          path: build/ClipType-macOS-universal.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows exe (x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Stamp the version from the tag
+        shell: bash
+        run: bash scripts/version.sh stamp
+
+      - name: Check the three platforms agree on the version
+        shell: bash
+        run: bash scripts/version.sh check
+
+      - name: Fetch AutoHotkey v2.0.23 and Ahk2Exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.23/AutoHotkey_2.0.23.zip' -OutFile ahk.zip
+          Expand-Archive -Path ahk.zip -DestinationPath ahk -Force
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/AutoHotkey/Ahk2Exe/releases/download/Ahk2Exe1.1.37.02a2/Ahk2Exe1.1.37.02a2.zip' -OutFile ahk2exe.zip
+          Expand-Archive -Path ahk2exe.zip -DestinationPath ahk2exe -Force
+
+      - name: Check the script parses
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ahk = (Get-ChildItem -Recurse -Filter 'AutoHotkey64.exe' ahk | Select-Object -First 1).FullName
+          # AutoHotkey is a GUI-subsystem program, so PowerShell has to be told
+          # to wait for it; otherwise the exit code is never read.
+          $proc = Start-Process -FilePath $ahk -ArgumentList '/validate','src\windows\ClipType.ahk' -NoNewWindow -Wait -PassThru
+          "validate exit code: $($proc.ExitCode)"
+          if ($proc.ExitCode -ne 0) { throw "AutoHotkey rejected the script (exit $($proc.ExitCode))" }
+
+      - name: Compile the 64-bit exe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $base = (Get-ChildItem -Recurse -Filter 'AutoHotkey64.exe' ahk | Select-Object -First 1).FullName
+          $compiler = (Get-ChildItem -Recurse -Filter 'Ahk2Exe.exe' ahk2exe | Select-Object -First 1).FullName
+          "base:     $base"
+          "compiler: $compiler"
+          & $compiler /in 'src\windows\ClipType.ahk' /out 'dist\ClipType-Windows-x64.exe' /base $base /silent verbose
+          # Ahk2Exe finishes writing after it returns, so wait for the file.
+          for ($i = 0; $i -lt 60; $i++) {
+            if (Test-Path 'dist\ClipType-Windows-x64.exe') { break }
+            Start-Sleep -Milliseconds 500
+          }
+          if (-not (Test-Path 'dist\ClipType-Windows-x64.exe')) { throw 'Ahk2Exe produced no output' }
+          Get-Item 'dist\ClipType-Windows-x64.exe' | Select-Object Name, Length
+
+      - name: Verify the exe is really 64-bit and carries the stamped version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bytes = [System.IO.File]::ReadAllBytes('dist\ClipType-Windows-x64.exe')
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          'PE machine: 0x{0:X4} (0x8664 is x86-64)' -f $machine
+          if ($machine -ne 0x8664) { throw ('Not a 64-bit x86-64 PE, machine is 0x{0:X4}' -f $machine) }
+
+          $expected = (bash scripts/version.sh numeric).Trim()
+          $info = (Get-Item 'dist\ClipType-Windows-x64.exe').VersionInfo
+          "expected file version: $expected"
+          "in the exe:            $($info.FileVersion)"
+          if ($info.FileVersion -ne $expected) { throw 'the exe does not carry the stamped file version' }
+          "product:               $($info.ProductName)"
+          "company:               $($info.CompanyName)"
+          if ($info.CompanyName -ne 'Ahmed Samy El-khouly') { throw 'the company name is not his name' }
+          if ($info.ProductName -ne 'ClipType') { throw 'the product name is not ClipType' }
+          "description:           $($info.FileDescription)"
+          if ($info.FileDescription -ne 'ClipType - types clipboard text instead of pasting') { throw 'the file description is not the agreed short form' }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClipType-Windows-x64
+          path: dist/ClipType-Windows-x64.exe
+          if-no-files-found: error
+
+  release:
+    name: Release
+    # Only a tag publishes. Branch pushes stay read-only.
+    needs: [linux, macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect every artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Write checksums.txt
+        run: |
+          cd assets
+          sha256sum -- * > checksums.txt
+          cat checksums.txt
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          notes=".github/release-notes/${tag#v}.md"
+          if [ ! -f "$notes" ]; then
+            echo "missing release notes: $notes"
+            exit 1
+          fi
+          gh release create "$tag" \
+            --title "$tag" \
+            --notes-file "$notes" \
+            --verify-tag \
+            assets/*
