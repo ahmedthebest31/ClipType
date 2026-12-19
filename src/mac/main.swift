@@ -294,10 +294,16 @@ final class Typer {
         }
     }
 
+    /// One synthesizer for the life of the process. The temporary one this
+    /// used to create was released the moment the call returned, and releasing
+    /// a synthesizer stops the utterance it started, so the announcement was
+    /// cut off after the first word or never heard at all.
+    private static let voice = NSSpeechSynthesizer()
+
     private func speak(_ text: String) {
         guard Settings.shared.speakStatus else { return }
         DispatchQueue.main.async {
-            NSSpeechSynthesizer().startSpeaking(text)
+            Typer.voice.startSpeaking(text)
         }
     }
 
