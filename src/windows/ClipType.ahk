@@ -261,7 +261,10 @@ TypeText(ClipContent) {
     SendMode("Event")
     SetKeyDelay(0, -1)
 
-    Step := Max(1, Floor(TotalChars / 10))
+    ; About ten ticks over a run of any length. A paste shorter than 20
+    ; characters is over in a blink, and a tick for each one is just noise
+    ; on top of the start and done tones, so a short run gets none.
+    Step := (TotalChars >= 20) ? Max(1, Floor(TotalChars / 10)) : 0
     Index := 0
     Started := A_TickCount
     ErrorText := ""
@@ -296,7 +299,7 @@ TypeText(ClipContent) {
 
             Index += 1
 
-            if (Mod(Index, Step) = 0)
+            if (Step > 0 && Mod(Index, Step) = 0)
                 Tone("tick")
 
             if (SmartPunct && InStr(".,?!:", A_LoopField))
