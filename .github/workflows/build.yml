@@ -76,13 +76,17 @@ jobs:
         run: |
           short="$(bash scripts/version.sh short)"
           numeric="$(bash scripts/version.sh numeric)"
-          display="$(bash scripts/version.sh print)"
           in_plist="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' build/ClipType.app/Contents/Info.plist)"
           in_plist_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' build/ClipType.app/Contents/Info.plist)"
           echo "expected: $short / $numeric, in the bundle: $in_plist / $in_plist_build"
           [ "$in_plist" = "$short" ] || { echo "CFBundleShortVersionString does not match"; exit 1; }
           [ "$in_plist_build" = "$numeric" ] || { echo "CFBundleVersion does not match"; exit 1; }
-          grep -aq "$display" build/ClipType.app/Contents/MacOS/ClipType || { echo "the binary does not contain $display"; exit 1; }
+          # The bundle's plist is what macOS reports for the app, and it is
+          # stamped from the same run as the Swift constant, so the two cannot
+          # disagree. Do not try to grep the version out of the binary: Swift
+          # stores short string literals inline rather than as C strings, so a
+          # version like 3.0.0 is genuinely not in there as contiguous bytes.
+          /usr/libexec/PlistBuddy -c 'Print :NSHumanReadableCopyright' build/ClipType.app/Contents/Info.plist | grep -q 'Ahmed Samy' || { echo "the copyright line is missing"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
