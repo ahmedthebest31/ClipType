@@ -33,6 +33,13 @@ enum L {
             "status.ready": "Ready",
             "status.typing": "Typing",
             "status.stopped": "Stopped",
+            "ax.statusLabel": "ClipType",
+            "ax.statusHelp": "Types the clipboard character by character.",
+            "ax.menuStatus": "Status: {1}",
+            "ax.typeHelp": "Types the clipboard into the frontmost app, one character at a time.",
+            "ax.stopHelp": "Stops the run that is in progress.",
+            "ax.typeWithShortcut": "Type Clipboard Now ({1})",
+            "status.stopped": "Stopped",
             "settings.title": "ClipType Settings",
             "settings.delay": "Base delay (ms)",
             "settings.maxDelay": "Random max delay (ms)",
@@ -67,6 +74,13 @@ enum L {
             "menu.quit": "خروج",
             "status.ready": "جاهز",
             "status.typing": "يكتب",
+            "status.stopped": "توقف",
+            "ax.statusLabel": "كليب تايب",
+            "ax.statusHelp": "يكتب محتوى الحافظة حرفًا حرفًا.",
+            "ax.menuStatus": "الحالة: {1}",
+            "ax.typeHelp": "يكتب محتوى الحافظة في البرنامج الأمامي، حرفًا حرفًا.",
+            "ax.stopHelp": "يوقف الكتابة الجارية.",
+            "ax.typeWithShortcut": "اكتب محتوى الحافظة الآن ({1})",
             "status.stopped": "متوقف",
             "settings.title": "إعدادات كليب تايب",
             "settings.delay": "سرعة الكتابة الأساسية (مللي ثانية)",
@@ -734,6 +748,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var shared = AppDelegate()
 
     private var statusItem: NSStatusItem?
+    private var statusMenuItem: NSMenuItem?
     private var stopItem: NSMenuItem?
     private var cliMode = false
 
@@ -772,14 +787,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func buildStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "⌨"
-        item.button?.toolTip = L.t("app.name")
+
+        // VoiceOver reads a status item from its accessibility label and value,
+        // not from the glyph: without these it says "keyboard", which tells the
+        // user nothing about which app it is or what state it is in.
+        if let button = item.button {
+            button.title = "⌨"
+            button.toolTip = L.t("app.name") + " (" + L.t("status.ready") + ")"
+            button.setAccessibilityLabel(L.t("ax.statusLabel"))
+            button.setAccessibilityValue(L.t("status.ready"))
+            button.setAccessibilityHelp(L.t("ax.statusHelp") + " " + Settings.shared.describeHotkey())
+        }
 
         let menu = NSMenu()
-        menu.addItem(withTitle: L.t("menu.type"), action: #selector(startTyping), keyEquivalent: "")
+
+        // The state is also the first thing in the menu, the way the Windows
+        // tray menu shows it, so it can be read without hovering the icon.
+        let statusEntry = NSMenuItem(title: String(format: L.t("ax.menuStatus"), L.t("status.ready")),
+                                     action: nil,
+                                     keyEquivalent: "")
+        statusEntry.isEnabled = false
+        menu.addItem(statusEntry)
+        menu.addItem(NSMenuItem.separator())
+
+        // Every item says what it does, and the typing item carries the
+        // shortcut in its title because a menu title is what VoiceOver reads.
+        let typeItem = NSMenuItem(title: String(format: L.t("ax.typeWithShortcut"),
+                                                Settings.shared.describeHotkey()),
+                                  action: #selector(startTyping),
+                                  keyEquivalent: "")
+        typeItem.setAccessibilityHelp(L.t("ax.typeHelp"))
+        menu.addItem(typeItem)
+
         let stop = NSMenuItem(title: L.t("menu.stop"), action: #selector(stopTyping), keyEquivalent: "")
         stop.isEnabled = false
+        stop.setAccessibilityHelp(L.t("ax.stopHelp"))
         menu.addItem(stop)
+
         menu.addItem(NSMenuItem.separator())
         menu.addItem(withTitle: L.t("menu.settings"), action: #selector(openSettings), keyEquivalent: ",")
         menu.addItem(NSMenuItem.separator())
@@ -788,6 +832,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.target = self
         }
         stopItem = stop
+        statusMenuItem = statusEntry
         item.menu = menu
         statusItem = item
     }
@@ -801,18 +846,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateStatus(_ state: String) {
-        guard let button = statusItem?.button else { return }
-        switch state {
-        case "typing":
-            button.title = "⌨…"
-            button.toolTip = L.t("status.typing")
-            stopItem?.isEnabled = true
-        default:
-            button.title = "⌨"
-            button.toolTip = L.t("status.ready")
-            stopItem?.isEnabled = false
-            if cliMode { NSApp.terminate(nil) }
+        let typing = (state == "typing")
+        let statusText = typing ? L.t("status.typing") : L.t("status.ready")
+
+        // The glyph, the tooltip, the accessibility value and the menu entry
+        // all move together: a sighted user sees the glyph change, a VoiceOver
+        // user hears the value, and the menu reads the same words.
+        if let button = statusItem?.button {
+            button.title = typing ? "⌨…" : "⌨"
+            button.toolTip = L.t("app.name") + " (" + statusText + ")"
+            button.setAccessibilityLabel(L.t("ax.statusLabel"))
+            button.setAccessibilityValue(statusText)
         }
+        statusMenuItem?.title = String(format: L.t("ax.menuStatus"), statusText)
+        stopItem?.isEnabled = typing
+
+        if !typing && cliMode { NSApp.terminate(nil) }
     }
 
     @objc func startTyping() {
