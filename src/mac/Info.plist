@@ -6,6 +6,8 @@
 	<string>ClipType</string>
 	<key>CFBundleDisplayName</key>
 	<string>ClipType</string>
+	<key>CFBundleGetInfoString</key>
+	<string>Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.ahmedsamy.cliptype</string>
 	<key>CFBundleExecutable</key>

@@ -1,5 +1,6 @@
 // ==============================================================================
-//  ClipType - types clipboard text character by character (macOS)
+//  Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
+//  (macOS)
 //  Version: 0.0.0-dev
 //  Author: Ahmed Samy El-khouly
 //  Copyright (c) 2026 Ahmed Samy El-khouly
@@ -38,7 +39,7 @@ enum L {
             "status.ready": "Ready",
             "status.typing": "Typing",
             "ax.statusLabel": "ClipType",
-            "ax.statusHelp": "Types the clipboard character by character.",
+            "ax.statusHelp": "Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.",
             "ax.menuStatus": "Status: {1}",
             "ax.typeHelp": "Types the clipboard into the frontmost app, one character at a time.",
             "ax.stopHelp": "Stops the run that is in progress.",
@@ -82,7 +83,7 @@ enum L {
             "status.ready": "جاهز",
             "status.typing": "جارٍ الكتابة",
             "ax.statusLabel": "ClipType",
-            "ax.statusHelp": "يكتب محتوى الحافظة حرفًا حرفًا.",
+            "ax.statusHelp": "يكتب نص الحافظة مفتاحًا واحدًا في كل مرة، مع توقفات تشبه الكتابة البشرية، فيصل النص إلى الحقول التي تمنع اللصق وإلى المحررات التي تحتاج ضغطات مفاتيح حقيقية.",
             "ax.menuStatus": "الحالة: {1}",
             "ax.typeHelp": "يكتب محتوى الحافظة في البرنامج النشط، حرفًا حرفًا.",
             "ax.stopHelp": "يوقف الكتابة الجارية.",
@@ -971,7 +972,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "--check": checkOnly = true
             case "--help", "-h":
                 print("""
-                ClipType macOS - types clipboard text character by character
+                Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
 
                 Usage: ClipType [options]
                   --delay <ms>      Base delay between keystrokes (default 50)

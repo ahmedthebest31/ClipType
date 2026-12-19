@@ -1,5 +1,5 @@
 ﻿;@Ahk2Exe-SetName ClipType
-;@Ahk2Exe-SetDescription ClipType - types clipboard text character by character
+;@Ahk2Exe-SetDescription ClipType - types clipboard text instead of pasting
 ;@Ahk2Exe-SetVersion 0.0.0.0
 ;@Ahk2Exe-SetCopyright Copyright (c) 2026 Ahmed Samy El-khouly
 ;@Ahk2Exe-SetCompanyName Ahmed Samy El-khouly
@@ -10,7 +10,8 @@
 Persistent
 
 ; ==============================================================================
-;  ClipType - types clipboard text character by character (Windows)
+;  Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
+;  (Windows)
 ;  Version 0.0.0-dev
 ;  Author: Ahmed Samy El-khouly
 ;  License: MIT

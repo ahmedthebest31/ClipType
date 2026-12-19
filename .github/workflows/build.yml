@@ -167,6 +167,8 @@ jobs:
           "company:               $($info.CompanyName)"
           if ($info.CompanyName -ne 'Ahmed Samy El-khouly') { throw 'the company name is not his name' }
           if ($info.ProductName -ne 'ClipType') { throw 'the product name is not ClipType' }
+          "description:           $($info.FileDescription)"
+          if ($info.FileDescription -ne 'ClipType - types clipboard text instead of pasting') { throw 'the file description is not the agreed short form' }
 
       - uses: actions/upload-artifact@v4
         with:

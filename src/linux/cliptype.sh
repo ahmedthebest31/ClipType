@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-#  ClipType - types clipboard text character by character (Linux)
+#  Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
+#  (Linux)
 #  Version: 0.0.0-dev
 #  Author: Ahmed Samy El-khouly
 #  Copyright (c) 2026 Ahmed Samy El-khouly
@@ -43,7 +44,7 @@ note() { [ "$QUIET" -eq 1 ] || printf '%s\n' "$*" >&2; }
 
 usage() {
     cat <<EOF
-ClipType $VERSION - types clipboard text character by character
+ClipType $VERSION - Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
 
 Usage: $PROG [options]
 
