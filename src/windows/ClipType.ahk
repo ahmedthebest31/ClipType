@@ -172,12 +172,15 @@ ActiveTitle() {
 ;  Core: type the clipboard
 ; ==============================================================================
 InjectClipboard(hk := "") {
-    Global StopTyping, IsPaused, IsRunning, PauseRequested
-    Global TypingDelay, MaxDelay, UseRandom, TrimSpaces, PlaySounds
-    Global SecureWipe, SmartPunct, Lang
+    Global StopTyping, IsPaused, IsRunning, PauseRequested, TrimSpaces, Lang
 
     if (IsRunning)
         return
+
+    ; Claim the run here, not inside TypeText: the tray delay and the clipboard
+    ; read are both interruptible, and a second key press during them used to
+    ; start a second run on top of the first.
+    IsRunning := True
 
     if (hk = "Tray") {
         ; Give the user time to switch to the window they want to type into.
@@ -185,6 +188,7 @@ InjectClipboard(hk := "") {
     }
 
     if (IsPaused) {
+        IsRunning := False
         Tone("paused")
         Announce(Lang["Status_Paused"])
         return
@@ -193,6 +197,7 @@ InjectClipboard(hk := "") {
     try {
         ClipContent := A_Clipboard
     } catch as err {
+        IsRunning := False
         Log("Clipboard read failed: " . err.Message)
         Tone("error")
         return
@@ -204,6 +209,7 @@ InjectClipboard(hk := "") {
     ; Trimming can empty a clipboard that was only whitespace: that is not a
     ; successful run, so it must not play the success sound.
     if (ClipContent = "") {
+        IsRunning := False
         Log("Clipboard was empty" . (TrimSpaces ? " after trimming" : ""))
         Tone("error")
         Announce(Lang["Msg_Empty"])
@@ -231,8 +237,8 @@ InjectClipboard(hk := "") {
 }
 
 TypeText(ClipContent) {
-    Global StopTyping, IsRunning, PauseRequested, TypingDelay, MaxDelay, UseRandom
-    Global TrimSpaces, PlaySounds, SecureWipe, SmartPunct, Lang
+    Global StopTyping, PauseRequested, TypingDelay, MaxDelay, UseRandom
+    Global SecureWipe, SmartPunct, Lang
 
     TotalChars := StrLen(ClipContent)
     TargetSig := FocusSignature()
@@ -244,7 +250,6 @@ TypeText(ClipContent) {
 
     StopTyping := False
     PauseRequested := False
-    IsRunning := True
     SetTrayState("typing")
 
     ; The loop sends with SendEvent, which obeys SetKeyDelay; SendInput ignores
@@ -310,7 +315,6 @@ TypeText(ClipContent) {
     }
 
     Elapsed := Round((A_TickCount - Started) / 1000, 1)
-    IsRunning := False
     PauseRequested := False
 
     if (ErrorText != "") {
