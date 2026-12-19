@@ -136,7 +136,7 @@ FocusSignature() {
     buf := Buffer(8 + A_PtrSize * 6 + 16, 0)
     NumPut("UInt", buf.Size, buf, 0)
     if (!DllCall("GetGUIThreadInfo", "UInt", tid, "Ptr", buf, "Int"))
-        return Format("{}", hwnd)
+        return Format("{}|0", hwnd)
     focus := NumGet(buf, 8 + A_PtrSize, "Ptr")
     return Format("{:x}|{:x}", hwnd, focus)
 }
