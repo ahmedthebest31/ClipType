@@ -135,8 +135,12 @@ FocusSignature() {
     ; hwndMenuOwner, hwndMoveSize, hwndCaret, rcCaret
     buf := Buffer(8 + A_PtrSize * 6 + 16, 0)
     NumPut("UInt", buf.Size, buf, 0)
+    ; Same shape as the line below: SameTarget compares the window part as
+    ; text, so a decimal handle here and a hex one there would read as two
+    ; different windows and stop a run that had only lost the focused
+    ; control for one call.
     if (!DllCall("GetGUIThreadInfo", "UInt", tid, "Ptr", buf, "Int"))
-        return Format("{}|0", hwnd)
+        return Format("{:x}|0", hwnd)
     focus := NumGet(buf, 8 + A_PtrSize, "Ptr")
     return Format("{:x}|{:x}", hwnd, focus)
 }
