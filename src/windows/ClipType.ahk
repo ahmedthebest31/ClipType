@@ -416,7 +416,7 @@ SetTrayState(state) {
             IconIndex := 28
     }
     try TraySetIcon("Shell32.dll", IconIndex)
-    InitTrayMenu(StatusText)
+    InitTrayMenu(StatusText, state)
 }
 
 ; "^!s" read by a screen reader is noise, so the menu spells it out.
@@ -440,7 +440,7 @@ FriendlyHotkey(hk) {
     return out
 }
 
-InitTrayMenu(StatusText := "") {
+InitTrayMenu(StatusText := "", state := "") {
     Global Lang, IsPaused, SettingsHotkey, AppName
     if (StatusText = "")
         StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
@@ -470,8 +470,16 @@ InitTrayMenu(StatusText := "") {
     ; assigned before there is an icon is dropped, so Windows fell back to the
     ; executable's file name: a test build read "ClipType-x64-0.0.0-dev.58"
     ; instead of "ClipType". The name comes from the constant, never from the
-    ; file, and the state is appended so a screen reader user can hear it.
-    A_IconTip := (StatusText = "") ? AppName : AppName . " (" . StatusText . ")"
+    ; file.
+    ;
+    ; Idle is the name on its own: a permanent "Ready" tells a user who is
+    ; already looking at it nothing. Only a run in progress adds a word, and the
+    ; end of a run puts the name back on its own, whether the run finished, was
+    ; stopped, or found nowhere to type.
+    Tip := AppName
+    if (state = "typing")
+        Tip .= " - " . StatusText
+    A_IconTip := Tip
 }
 
 OpenLog(*) {
