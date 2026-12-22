@@ -32,6 +32,12 @@ Global IsPaused := False
 Global IsRunning := False
 Global PauseRequested := False
 
+; AutoHotkey answers an uncaught error with a dialog, and that dialog takes the
+; focus away from whatever the user was typing into. ClipType lives in the tray:
+; no error here is worth a window, so it goes to the log and the run ends
+; quietly. Registered before anything else, so the startup work is covered too.
+OnError(LogUncaughtError)
+
 ; --- Settings ---
 Global CurrentLang := "EN"
 Global TypingDelay := 50
@@ -87,6 +93,22 @@ Log(msg) {
     }
 }
 
+; An error nothing else caught ends up here instead of in a dialog. Returning a
+; non-zero value is what suppresses the dialog; AutoHotkey then ends the thread,
+; which is what the user got from pressing the button on it, minus the button.
+LogUncaughtError(err, mode) {
+    text := ""
+    try {
+        text := (err is Error) ? err.Message : String(err)
+        if (err is Error && err.What != "")
+            text .= " [" . err.What . "]"
+        if (err is Error)
+            text .= " at line " . err.Line
+    }
+    try Log("Uncaught error (" . mode . "): " . text)
+    return 1
+}
+
 ; ==============================================================================
 ;  Speech and tones
 ; ==============================================================================
@@ -108,15 +130,19 @@ Tone(kind) {
     Global PlaySounds
     if (!PlaySounds)
         return
-    switch kind {
-        case "start":   SoundBeep(1000, 100)
-        case "tick":    SoundBeep(1200, 30)
-        case "done":    SoundBeep(1500, 120)
-        case "stopped": SoundBeep(300, 300)
-        case "paused":  SoundBeep(300, 80)
-        case "resumed": SoundBeep(600, 80)
-        case "error":   SoundBeep(200, 300)
-        default:        SoundBeep(800, 100)
+    ; A machine with no working sound device must not turn a tone into an error:
+    ; the tone is feedback, never a reason to interrupt a run.
+    try {
+        switch kind {
+            case "start":   SoundBeep(1000, 100)
+            case "tick":    SoundBeep(1200, 30)
+            case "done":    SoundBeep(1500, 120)
+            case "stopped": SoundBeep(300, 300)
+            case "paused":  SoundBeep(300, 80)
+            case "resumed": SoundBeep(600, 80)
+            case "error":   SoundBeep(200, 300)
+            default:        SoundBeep(800, 100)
+        }
     }
 }
 
@@ -247,6 +273,16 @@ TypeText(ClipContent) {
 
     TotalChars := StrLen(ClipContent)
     TargetSig := FocusSignature()
+
+    ; No window to type into at all (the secure desktop, a locked session, the
+    ; game has just closed): there is nowhere for the text to land, so the run
+    ; ends here without a tone, a spoken line, a message or a dialog. One log
+    ; line says what happened for whoever later asks why nothing appeared.
+    if (TargetSig = "") {
+        Log("No window to type into; nothing was typed")
+        return
+    }
+
     TargetTitle := ActiveTitle()
 
     Log("Typing " . TotalChars . " characters into: " . TargetTitle)
