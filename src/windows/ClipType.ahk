@@ -401,7 +401,7 @@ TypeText(ClipContent) {
 ;  Tray
 ; ==============================================================================
 SetTrayState(state) {
-    Global Lang, AppName
+    Global Lang
     StatusText := Lang["Status_Ready"]
     IconIndex := 2
     switch state {
@@ -416,7 +416,6 @@ SetTrayState(state) {
             IconIndex := 28
     }
     try TraySetIcon("Shell32.dll", IconIndex)
-    A_IconTip := AppName . " (" . StatusText . ")"
     InitTrayMenu(StatusText)
 }
 
@@ -442,7 +441,7 @@ FriendlyHotkey(hk) {
 }
 
 InitTrayMenu(StatusText := "") {
-    Global Lang, IsPaused, SettingsHotkey
+    Global Lang, IsPaused, SettingsHotkey, AppName
     if (StatusText = "")
         StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
 
@@ -465,6 +464,14 @@ InitTrayMenu(StatusText := "") {
     Tray.Default := SettingsLabel
     Tray.ClickCount := 1
     A_IconHidden := False
+
+    ; The tooltip is set here, after the icon exists and last in the rebuild.
+    ; #NoTrayIcon keeps the icon off the tray until this line shows it, and a tip
+    ; assigned before there is an icon is dropped, so Windows fell back to the
+    ; executable's file name: a test build read "ClipType-x64-0.0.0-dev.58"
+    ; instead of "ClipType". The name comes from the constant, never from the
+    ; file, and the state is appended so a screen reader user can hear it.
+    A_IconTip := (StatusText = "") ? AppName : AppName . " (" . StatusText . ")"
 }
 
 OpenLog(*) {
