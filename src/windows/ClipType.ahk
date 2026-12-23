@@ -32,6 +32,12 @@ Global IsPaused := False
 Global IsRunning := False
 Global PauseRequested := False
 
+; AutoHotkey answers an uncaught error with a dialog, and that dialog takes the
+; focus away from whatever the user was typing into. ClipType lives in the tray:
+; no error here is worth a window, so it goes to the log and the run ends
+; quietly. Registered before anything else, so the startup work is covered too.
+OnError(LogUncaughtError)
+
 ; --- Settings ---
 Global CurrentLang := "EN"
 Global TypingDelay := 50
@@ -87,6 +93,22 @@ Log(msg) {
     }
 }
 
+; An error nothing else caught ends up here instead of in a dialog. Returning a
+; non-zero value is what suppresses the dialog; AutoHotkey then ends the thread,
+; which is what the user got from pressing the button on it, minus the button.
+LogUncaughtError(err, mode) {
+    text := ""
+    try {
+        text := (err is Error) ? err.Message : String(err)
+        if (err is Error && err.What != "")
+            text .= " [" . err.What . "]"
+        if (err is Error)
+            text .= " at line " . err.Line
+    }
+    try Log("Uncaught error (" . mode . "): " . text)
+    return 1
+}
+
 ; ==============================================================================
 ;  Speech and tones
 ; ==============================================================================
@@ -108,15 +130,19 @@ Tone(kind) {
     Global PlaySounds
     if (!PlaySounds)
         return
-    switch kind {
-        case "start":   SoundBeep(1000, 100)
-        case "tick":    SoundBeep(1200, 30)
-        case "done":    SoundBeep(1500, 120)
-        case "stopped": SoundBeep(300, 300)
-        case "paused":  SoundBeep(300, 80)
-        case "resumed": SoundBeep(600, 80)
-        case "error":   SoundBeep(200, 300)
-        default:        SoundBeep(800, 100)
+    ; A machine with no working sound device must not turn a tone into an error:
+    ; the tone is feedback, never a reason to interrupt a run.
+    try {
+        switch kind {
+            case "start":   SoundBeep(1000, 100)
+            case "tick":    SoundBeep(1200, 30)
+            case "done":    SoundBeep(1500, 120)
+            case "stopped": SoundBeep(300, 300)
+            case "paused":  SoundBeep(300, 80)
+            case "resumed": SoundBeep(600, 80)
+            case "error":   SoundBeep(200, 300)
+            default:        SoundBeep(800, 100)
+        }
     }
 }
 
@@ -247,6 +273,16 @@ TypeText(ClipContent) {
 
     TotalChars := StrLen(ClipContent)
     TargetSig := FocusSignature()
+
+    ; No window to type into at all (the secure desktop, a locked session, the
+    ; game has just closed): there is nowhere for the text to land, so the run
+    ; ends here without a tone, a spoken line, a message or a dialog. One log
+    ; line says what happened for whoever later asks why nothing appeared.
+    if (TargetSig = "") {
+        Log("No window to type into; nothing was typed")
+        return
+    }
+
     TargetTitle := ActiveTitle()
 
     Log("Typing " . TotalChars . " characters into: " . TargetTitle)
@@ -365,7 +401,7 @@ TypeText(ClipContent) {
 ;  Tray
 ; ==============================================================================
 SetTrayState(state) {
-    Global Lang, AppName
+    Global Lang
     StatusText := Lang["Status_Ready"]
     IconIndex := 2
     switch state {
@@ -380,8 +416,7 @@ SetTrayState(state) {
             IconIndex := 28
     }
     try TraySetIcon("Shell32.dll", IconIndex)
-    A_IconTip := AppName . " (" . StatusText . ")"
-    InitTrayMenu(StatusText)
+    InitTrayMenu(StatusText, state)
 }
 
 ; "^!s" read by a screen reader is noise, so the menu spells it out.
@@ -405,8 +440,8 @@ FriendlyHotkey(hk) {
     return out
 }
 
-InitTrayMenu(StatusText := "") {
-    Global Lang, IsPaused, SettingsHotkey
+InitTrayMenu(StatusText := "", state := "") {
+    Global Lang, IsPaused, SettingsHotkey, AppName
     if (StatusText = "")
         StatusText := IsPaused ? Lang["Status_Paused"] : Lang["Status_Ready"]
 
@@ -429,6 +464,22 @@ InitTrayMenu(StatusText := "") {
     Tray.Default := SettingsLabel
     Tray.ClickCount := 1
     A_IconHidden := False
+
+    ; The tooltip is set here, after the icon exists and last in the rebuild.
+    ; #NoTrayIcon keeps the icon off the tray until this line shows it, and a tip
+    ; assigned before there is an icon is dropped, so Windows fell back to the
+    ; executable's file name: a test build read "ClipType-x64-0.0.0-dev.58"
+    ; instead of "ClipType". The name comes from the constant, never from the
+    ; file.
+    ;
+    ; Idle is the name on its own: a permanent "Ready" tells a user who is
+    ; already looking at it nothing. Only a run in progress adds a word, and the
+    ; end of a run puts the name back on its own, whether the run finished, was
+    ; stopped, or found nowhere to type.
+    Tip := AppName
+    if (state = "typing")
+        Tip .= " - " . StatusText
+    A_IconTip := Tip
 }
 
 OpenLog(*) {
