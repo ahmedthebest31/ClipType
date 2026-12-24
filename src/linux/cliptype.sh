@@ -312,7 +312,13 @@ emit_text() {
     case "$backend" in
         dotool)   printf 'type %s\n' "$text" ;;
         wtype)    wtype -d "$DELAY" -- "$text" >/dev/null 2>&1 || return 1 ;;
-        xdotool)  printf '%s' "$text" | xdotool type --clearmodifiers --delay "$DELAY" --file - >/dev/null 2>&1 || return 1 ;;
+        # xdotool sleeps half of --delay between keystrokes, whatever it is
+        # given: measured with xdotool 3.20160805.1, --delay 500 produced a
+        # character every 250 ms, and 2000 produced one every 1000 ms. Passing
+        # the doubled value is what makes the pace the user set the pace they
+        # get. Typing a block is unchanged; only the interval between
+        # characters moves.
+        xdotool)  printf '%s' "$text" | xdotool type --clearmodifiers --delay "$(( DELAY * 2 ))" --file - >/dev/null 2>&1 || return 1 ;;
     esac
 }
 
