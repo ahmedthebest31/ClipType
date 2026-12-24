@@ -14,7 +14,6 @@
 #    dotool   Wayland on GNOME/KDE through /dev/uinput. Looks like a real
 #             keyboard to the system, so it works in every app. It can only
 #             send keys your active keyboard layout can produce.
-#    ydotool  Last resort only; known bugs with non-ASCII input.
 #
 #  On Wayland no ordinary program can register a global hotkey. Bind this
 #  script to a key in your desktop's own keyboard settings (see --help).
@@ -53,7 +52,7 @@ Options:
   -r, --random <ms>      Randomised timing, up to <ms> (default: 150)
   -s, --smart            Longer pauses after . , ? ! :
   -w, --wipe             Clear the clipboard after typing
-  -b, --backend <name>   auto, dotool, wtype, xdotool or ydotool
+  -b, --backend <name>   auto, dotool, wtype or xdotool
       --check            Report what ClipType would do, type nothing
       --settings         Edit settings in a dialog (zenity/kdialog/yad)
   -q, --quiet            Do not print progress notes
@@ -95,7 +94,7 @@ load_config() {
             random)    [[ "$value" =~ ^[01]$ ]] && RANDOM_DELAY="$value" ;;
             smart)     [[ "$value" =~ ^[01]$ ]] && SMART_PUNCT="$value" ;;
             wipe)      [[ "$value" =~ ^[01]$ ]] && SECURE_WIPE="$value" ;;
-            backend)   [[ "$value" =~ ^(auto|dotool|wtype|xdotool|ydotool)$ ]] && BACKEND_REQUEST="$value" ;;
+            backend)   [[ "$value" =~ ^(auto|dotool|wtype|xdotool)$ ]] && BACKEND_REQUEST="$value" ;;
         esac
     done < "$CONFIG_FILE"
 }
@@ -171,18 +170,11 @@ probe_dotool() {
     return 1
 }
 
-probe_ydotool() {
-    have ydotool || { echo "ydotool is not installed"; return 1; }
-    echo "ydotool is only used when asked for by name; it mistypes non-ASCII text"
-    return 1
-}
-
 probe_backend() {
     case "$1" in
         xdotool) probe_xdotool ;;
         wtype)   probe_wtype ;;
         dotool)  probe_dotool ;;
-        ydotool) probe_ydotool ;;
         *) echo "unknown backend"; return 1 ;;
     esac
 }
@@ -209,7 +201,6 @@ choose_backend() {
         wayland) order=(wtype dotool) ;;
         *)       order=(xdotool wtype dotool) ;;
     esac
-    [ "$wanted" = "ydotool" ] && order=(ydotool)
     [ "$wanted" != "auto" ] && order=("$wanted")
 
     for candidate in "${order[@]}"; do
@@ -547,6 +538,18 @@ main() {
         esac
         shift
     done
+
+    case "$BACKEND_REQUEST" in
+        auto|dotool|wtype|xdotool) ;;
+        ydotool)
+            err "ClipType: ydotool is not a backend this version has. Use auto, dotool, wtype or xdotool."
+            return 1
+            ;;
+        *)
+            err "ClipType: unknown backend '$BACKEND_REQUEST'. Use auto, dotool, wtype or xdotool."
+            return 1
+            ;;
+    esac
 
     [[ "$DELAY" =~ ^[0-9]+$ ]] || { err "ClipType: delay must be a number of milliseconds."; return 1; }
     [[ "$MAX_DELAY" =~ ^[0-9]+$ ]] || { err "ClipType: random max delay must be a number of milliseconds."; return 1; }
