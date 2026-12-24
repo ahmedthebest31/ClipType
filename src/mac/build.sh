@@ -19,7 +19,6 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 
 APP_NAME="ClipType"
-VERSION="2.1.0"
 MIN_MACOS="11.0"
 ARCHS="${ARCHS:-arm64 x86_64}"
 BUILD_DIR="${OUT_DIR:-$HERE/build}"
