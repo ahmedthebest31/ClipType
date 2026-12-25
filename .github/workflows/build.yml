@@ -52,7 +52,7 @@ jobs:
             -C src/linux cliptype.sh setup.sh install.sh
           tar -tzvf dist/ClipType-Linux-Installer.tar.gz
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ClipType-Linux-Installer
           path: dist/ClipType-Linux-Installer.tar.gz
@@ -103,7 +103,7 @@ jobs:
           # version like 3.0.0 is genuinely not in there as contiguous bytes.
           /usr/libexec/PlistBuddy -c 'Print :NSHumanReadableCopyright' build/ClipType.app/Contents/Info.plist | grep -q 'Ahmed Samy El-khouly' || { echo "the copyright line is missing"; exit 1; }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ClipType-macOS-universal
           path: build/ClipType-macOS-universal.zip
@@ -185,7 +185,7 @@ jobs:
           "description:           $($info.FileDescription)"
           if ($info.FileDescription -ne 'ClipType - types clipboard text instead of pasting') { throw 'the file description is not the agreed short form' }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ClipType-Windows-x64
           path: dist/ClipType-Windows-x64.exe
