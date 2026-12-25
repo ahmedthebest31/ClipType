@@ -205,7 +205,7 @@ jobs:
           fetch-depth: 0
 
       - name: Collect every artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: assets
           merge-multiple: true
