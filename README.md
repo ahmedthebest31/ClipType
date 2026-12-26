@@ -16,6 +16,12 @@ Windows users can also install with winget:
 winget install AhmedSamy.ClipType
 ```
 
+On macOS, Intel / Apple Silicon:
+
+```sh
+brew install --cask ahmedthebest31/tap/cliptype
+```
+
 ---
 
 ## 🚀 Why ClipType
@@ -46,7 +52,7 @@ ClipType types the clipboard instead of pasting it. Every character goes out as 
 
 ## 🪟 Windows
 
-1. Run `ClipType-Windows-x64.exe`.
+1. Install it with winget, `winget install AhmedSamy.ClipType`, or run `ClipType-Windows-x64.exe`.
 2. Put text on the clipboard and press **Ctrl+Shift+V**.
 3. **Ctrl+Alt+S** opens settings: shortcut, delays, pauses, wipe, language, sounds, speech, Run as Admin, Start with Windows.
 4. **Escape** stops a run in progress.
@@ -54,6 +60,8 @@ ClipType types the clipboard instead of pasting it. Every character goes out as 
 The exe is 64-bit, built from AutoHotkey v2 with Ahk2Exe. It does not ask for administrator rights unless you tick Run as Admin, and the shortcut works without them.
 
 ## 🐧 Linux
+
+There is no package manager entry, so the Linux build is installed by hand: download `ClipType-Linux-Installer.tar.gz` from the [releases page](https://github.com/ahmedthebest31/ClipType/releases/latest), unpack it, and run `./install.sh` to put `cliptype` on your PATH.
 
 - **X11:** `xdotool` and `xclip`.
 - **wlroots Wayland** (sway, Hyprland, river): `wtype` and `wl-clipboard`.
@@ -77,8 +85,8 @@ Wayland does not let an ordinary program grab a global shortcut, so bind `clipty
 
 ## 🍎 macOS
 
-1. Download `ClipType-macOS-universal.zip`, unzip it, and drag **ClipType.app** to Applications.
-2. The first launch is blocked by Gatekeeper. Open **System Settings → Privacy & Security**, scroll down, and press **Open Anyway** for ClipType. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/ClipType.app`.
+1. Install it with Homebrew, `brew install --cask ahmedthebest31/tap/cliptype`. That is one download for both Intel and Apple Silicon, and the cask clears the quarantine flag for you. Or download `ClipType-macOS-universal.zip`, unzip it, and drag **ClipType.app** to Applications.
+2. If you installed by hand, the first launch is blocked by Gatekeeper. Open **System Settings → Privacy & Security**, scroll down, and press **Open Anyway** for ClipType. Or, in Terminal: `xattr -dr com.apple.quarantine /Applications/ClipType.app`.
 3. Open **System Settings → Privacy & Security → Accessibility**, add ClipType and switch it on. Without this it can show its menu but cannot type.
 4. ClipType lives in the menu bar (⌨), with no Dock icon. The default shortcut is **⌃⌥⌘V**; the menu has Type Clipboard Now, Stop Typing, Settings and Quit.
 5. `"/Applications/ClipType.app/Contents/MacOS/ClipType" --check` reports the permission and the clipboard without typing anything.
