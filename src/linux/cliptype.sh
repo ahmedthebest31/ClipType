@@ -163,7 +163,11 @@ probe_dotool() {
     if [ ! -e /dev/uinput ]; then
         echo "/dev/uinput does not exist (the uinput module is not loaded)"
     elif [ ! -w /dev/uinput ]; then
-        echo "no write access to /dev/uinput (run: sudo ./setup.sh)"
+        if [ "${CLIPTYPE_INSTALL_METHOD:-}" = nix ]; then
+            echo "no write access to /dev/uinput"
+        else
+            echo "no write access to /dev/uinput (run: sudo ./setup.sh)"
+        fi
     else
         echo "dotool could not create its virtual keyboard"
     fi
@@ -215,9 +219,16 @@ choose_backend() {
     err "What to do:"
     case "$(session_kind)" in
         wayland)
-            err "  * GNOME or KDE: install dotool, then run the ClipType setup script once"
-            err "    so this user may write to /dev/uinput:   sudo ./setup.sh"
-            err "  * sway, Hyprland, river: install wtype and wl-clipboard."
+            if [ "${CLIPTYPE_INSTALL_METHOD:-}" = nix ]; then
+                err "  * NixOS: set hardware.uinput.enable = true, add your user to the uinput group,"
+                err "    apply the configuration and log out and back in."
+                err "  * Other Linux distributions: configure write access to /dev/uinput."
+                err "    See https://github.com/Pepegov/ClipType#gnome-and-kde-on-wayland"
+            else
+                err "  * GNOME or KDE: install dotool, then run the ClipType setup script once"
+                err "    so this user may write to /dev/uinput:   sudo ./setup.sh"
+                err "  * sway, Hyprland, river: install wtype and wl-clipboard."
+            fi
             ;;
         x11)
             err "  * Install xdotool and xclip."
