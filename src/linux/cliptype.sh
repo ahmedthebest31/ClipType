@@ -223,7 +223,7 @@ choose_backend() {
                 err "  * NixOS: set hardware.uinput.enable = true, add your user to the uinput group,"
                 err "    apply the configuration and log out and back in."
                 err "  * Other Linux distributions: configure write access to /dev/uinput."
-                err "    See https://github.com/Pepegov/ClipType#gnome-and-kde-on-wayland"
+                err "    See https://github.com/ahmedthebest31/ClipType#gnome-and-kde-on-wayland"
             else
                 err "  * GNOME or KDE: install dotool, then run the ClipType setup script once"
                 err "    so this user may write to /dev/uinput:   sudo ./setup.sh"

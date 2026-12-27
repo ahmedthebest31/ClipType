@@ -66,10 +66,10 @@ The exe is 64-bit, built from AutoHotkey v2 with Ahk2Exe. It does not ask for ad
 With the `nix-command` and `flakes` features enabled, install ClipType on x86-64 or ARM64 Linux:
 
 ```sh
-nix profile install github:Pepegov/ClipType
+nix profile install github:ahmedthebest31/ClipType
 ```
 
-On newer Nix versions you can also use `nix profile add` with the same flake reference. To try ClipType without installing it, run `nix run github:Pepegov/ClipType -- --help`.
+On newer Nix versions you can also use `nix profile add` with the same flake reference. To try ClipType without installing it, run `nix run github:ahmedthebest31/ClipType -- --help`.
 
 The Nix package includes `xdotool` and `xclip` for X11, `wtype` and `wl-clipboard` for wlroots Wayland (sway, Hyprland, river), and `dotool` for GNOME and KDE on Wayland.
 
