@@ -2,7 +2,7 @@
 
 > Types clipboard text one key at a time, with human-like pauses, so it lands in fields that block paste and in editors where real keystrokes matter.
 
-![license: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg) ![release: v3.0.0](https://img.shields.io/github/v/release/ahmedthebest31/ClipType?style=flat-square) ![platform: Windows | Linux | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg) ![Downloads: 4.1k](https://img.shields.io/github/downloads/ahmedthebest31/ClipType/total?style=flat-square&label=Downloads)
+![license: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg) ![release: v3.0.1](https://img.shields.io/github/v/release/ahmedthebest31/ClipType?style=flat-square) ![platform: Windows | Linux | macOS](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg) ![Downloads: 4.5k](https://img.shields.io/github/downloads/ahmedthebest31/ClipType/total?style=flat-square&label=Downloads)
 
 ---
 
