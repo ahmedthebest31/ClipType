@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ClipType 3.0.1: types your clipboard instead of pasting it</title>
 <meta name="description" content="ClipType types clipboard text one key at a time, with human pauses, so it lands in fields that block paste and in editors where real keystrokes matter. Windows, Linux and macOS. Free, GPL-3.0, no telemetry.">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20270101">
 </head>
 <body>
 
@@ -34,6 +34,7 @@
         <li><span class="num">3.0.1</span><span class="label">latest release, 24 December 2026</span></li>
         <li><span class="num">3</span><span class="label">platforms: Windows, Linux, macOS</span></li>
         <li><span class="num">0</span><span class="label">accounts, telemetry or network code</span></li>
+        <li id="downloads-fact" hidden><span class="num" id="downloads-num"></span><span class="label">downloads so far</span></li>
       </ul>
 
       <p class="actions">
@@ -233,6 +234,13 @@
       </details>
 
       <details>
+        <summary>Does this page track me?</summary>
+        <p>No. There is no analytics, no cookie, no font to download and no third-party request of any
+          kind. The page fetches one small file from its own address, holding the number of times the
+          release files have been downloaded, and that is the only thing it asks for.</p>
+      </details>
+
+      <details>
         <summary>Is it really free?</summary>
         <p>Yes. ClipType is GPL-3.0, there is no paid tier and nothing to sign up for. If it saves you
           time, there is a Sponsor button on the repository, and sponsoring goes towards notarizing the
@@ -258,5 +266,18 @@
   </div>
 </footer>
 
+<script>
+// The download count is a file the repository's own workflow refreshes from the
+// GitHub API. With no releases, or no file, the line stays hidden rather than
+// showing a zero.
+fetch('downloads.json', { cache: 'no-store' })
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .then(function (d) {
+    if (!d || !d.total) return;
+    document.getElementById('downloads-num').textContent = Number(d.total).toLocaleString('en-US');
+    document.getElementById('downloads-fact').hidden = false;
+  })
+  .catch(function () {});
+</script>
 </body>
 </html>

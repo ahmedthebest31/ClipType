@@ -23,6 +23,10 @@
 
 * { box-sizing: border-box; }
 
+/* The download line stays out of the way until its file says there is a number
+   to show, and a plain display rule below must not bring it back. */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   padding: 0;

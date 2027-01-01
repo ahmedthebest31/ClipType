@@ -1,0 +1,53 @@
+name: downloads
+
+# Keeps docs/downloads.json true: the number of times the release files have
+# been downloaded, straight from the GitHub API. The page reads that file, so
+# the count on the site is a real number and nothing has to track a visitor.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: downloads
+  cancel-in-progress: true
+
+jobs:
+  count:
+    name: Count the release downloads
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write docs/downloads.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # --slurp puts every page in one array, so the sum is over all
+          # releases rather than over the first hundred.
+          total="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '[.[][] | .assets[].download_count] | add // 0')"
+          updated="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p docs
+          printf '{\n  "total": %s,\n  "updated": "%s"\n}\n' "$total" "$updated" > docs/downloads.json
+          cat docs/downloads.json
+
+      - name: Commit it, but only when the number changed
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/downloads.json; then
+            echo "The count has not changed; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/downloads.json
+          git commit -m "chore(site): refresh the download count"
+          git push
