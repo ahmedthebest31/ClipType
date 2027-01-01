@@ -30,10 +30,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # --slurp puts every page in one array, so the sum is over all
-          # releases rather than over the first hundred.
-          total="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '[.[][] | .assets[].download_count] | add // 0')"
+          # --jq prints one count per line, over every page of releases, and
+          # awk adds them up.
+          total="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[].assets[].download_count' | awk '{ sum += $1 } END { print sum + 0 }')"
+
+          # Leave the file alone when the number has not moved, so a quiet day
+          # is not a commit.
+          previous="$(jq -r '.total // -1' docs/downloads.json 2>/dev/null || echo -1)"
+          if [ "$previous" = "$total" ]; then
+            echo "Still $total downloads; nothing to write."
+            exit 0
+          fi
+
           updated="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p docs
           printf '{\n  "total": %s,\n  "updated": "%s"\n}\n' "$total" "$updated" > docs/downloads.json
