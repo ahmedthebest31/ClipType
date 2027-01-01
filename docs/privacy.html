@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipType privacy policy</title>
+<meta name="description" content="What ClipType stores on your computer, what leaves it, and how to remove it. No account, no telemetry, no network code.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="wordmark" href="index.html">
+      <span class="caret-block" aria-hidden="true"></span>
+      <span class="name">ClipType</span>
+    </a>
+    <p class="version">Privacy policy</p>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap policy">
+
+    <h1>ClipType privacy policy</h1>
+
+    <p class="lede">ClipType is a small program that types what is on your clipboard, one key at a time.
+      It has no account, no sign-in, no server of its own and no network code. This page says exactly what
+      it keeps on your computer and what leaves it.</p>
+
+    <p class="updated">Last updated: 1 January 2027</p>
+
+    <section aria-labelledby="leaves">
+      <h2 id="leaves">Nothing leaves your computer</h2>
+      <p>There is no update check, no telemetry, no analytics, no crash reporting and no advertising. The
+        source of all three builds contains no network request of any kind, so there is nowhere for your
+        text to go even if something went wrong.</p>
+      <p>The only thing ClipType sends is the typing itself, and it goes to whatever window has the focus
+        on your own machine, as ordinary key presses.</p>
+    </section>
+
+    <section aria-labelledby="stored">
+      <h2 id="stored">What is stored on your computer</h2>
+
+      <h3>Windows</h3>
+      <ul>
+        <li><strong>A log file</strong> at <code>%LOCALAPPDATA%\ClipType\cliptype.log</code>, or next to
+          the program when that folder cannot be written. A line holds the date and time and one of: how
+          many characters were typed and the title of the window they went into, that a run was stopped or
+          finished, that the focus changed, an error, or a settings change. The clipboard text itself is
+          never written to the log. When the file passes 1 MB it is deleted and started again.</li>
+        <li><strong>Your settings</strong> in <code>settings.ini</code>, next to the program: interface
+          language, typing delay, longest random delay, the shortcut, sounds, speech, trim whitespace,
+          randomised timing, punctuation pauses, run as administrator, clipboard wipe, and start with
+          Windows.</li>
+        <li><strong>One registry value</strong>, and only if you tick Start with Windows:
+          <code>HKCU\Software\Microsoft\Windows\CurrentVersion\Run\ClipType</code>, holding the path to the
+          program. Unticking the option removes it.</li>
+      </ul>
+      <p>A winget install is a portable one, so the program, <code>settings.ini</code> and the log all sit
+        inside your own user folder under <code>%LOCALAPPDATA%\Microsoft\WinGet\Packages</code>. Nothing is
+        installed machine-wide and no administrator rights are used unless you ask for them.</p>
+
+      <h3>macOS</h3>
+      <ul>
+        <li><strong>A log file</strong> at <code>~/Library/Logs/ClipType.log</code>, with the same kind of
+          line as on Windows: the time, how many characters were typed, the name of the app they went into,
+          stops, and errors. Not the text.</li>
+        <li><strong>Your settings</strong> in the app's own preferences, under the identifier
+          <code>com.ahmedsamy.cliptype</code>.</li>
+      </ul>
+
+      <h3>Linux</h3>
+      <ul>
+        <li><strong>Your settings</strong> in
+          <code>${XDG_CONFIG_HOME:-~/.config}/cliptype/config</code>: delay, longest random delay, random
+          timing, punctuation pauses, clipboard wipe and the typing backend.</li>
+        <li><strong>No log file.</strong> Progress notes go to the terminal you started it from, and nowhere
+          else.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="clipboard">
+      <h2 id="clipboard">The clipboard</h2>
+      <p>ClipType reads the clipboard only when you ask it to type, and reads it once. It does not watch the
+        clipboard in the background and it does not keep a history of it.</p>
+      <p><strong>Clipboard wipe</strong> is off by default. When you turn it on, the clipboard is cleared the
+        moment a run ends, so a password does not stay there. That clears the clipboard itself; a clipboard
+        manager, or the Windows clipboard history, may keep its own copy of what was there before.</p>
+    </section>
+
+    <section aria-labelledby="permissions">
+      <h2 id="permissions">Permissions and system changes</h2>
+      <ul>
+        <li><strong>macOS, Accessibility.</strong> Sending keystrokes to another app needs the Accessibility
+          permission, which you grant in System Settings, Privacy &amp; Security. You can remove it there at
+          any time, and ClipType stops being able to type.</li>
+        <li><strong>Linux, GNOME and KDE.</strong> Those desktops do not implement the virtual keyboard
+          protocol, so ClipType types through <code>/dev/uinput</code>. <code>sudo ./setup.sh</code> installs
+          <code>/etc/udev/rules.d/60-cliptype-uinput.rules</code> and
+          <code>/etc/modules-load.d/uinput.conf</code>, and creates a dedicated <code>uinput</code> group
+          that your user joins. It deliberately does not add you to the <code>input</code> group, whose
+          members can read every keyboard on the machine. <code>sudo ./setup.sh --uninstall</code> removes
+          the rule, the module entry and the group.</li>
+        <li><strong>Windows, Run as Administrator</strong> is off by default. When you turn it on, the
+          program restarts itself elevated so it can type into elevated windows.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="remove">
+      <h2 id="remove">Removing it</h2>
+      <ul>
+        <li><strong>Windows:</strong> quit ClipType, untick Start with Windows, then delete the exe,
+          <code>settings.ini</code> and <code>%LOCALAPPDATA%\ClipType</code>. With winget,
+          <code>winget uninstall AhmedSamy.ClipType</code> removes the program, and the log folder goes with
+          the steps above.</li>
+        <li><strong>macOS:</strong> quit from the menu bar, drag ClipType.app to the Bin, remove ClipType from
+          Accessibility, then delete <code>~/Library/Logs/ClipType.log</code> and the app's preferences.</li>
+        <li><strong>Linux:</strong> run <code>sudo ./setup.sh --uninstall</code> if you used it, delete the
+          <code>cliptype</code> script from <code>/usr/local/bin</code> or <code>~/.local/bin</code>, and
+          delete <code>~/.config/cliptype</code>.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="code">
+      <h2 id="code">Reading the code</h2>
+      <p>ClipType is open source under GPL-3.0, so everything on this page can be checked against the
+        source: <code>src/windows/ClipType.ahk</code>, <code>src/linux/cliptype.sh</code> and
+        <code>src/mac/main.swift</code>. The Windows log is written by the <code>Log()</code> function, the
+        macOS log by <code>Log.write</code>, and neither is ever handed the clipboard text.</p>
+      <p><a href="https://github.com/ahmedthebest31/ClipType">github.com/ahmedthebest31/ClipType</a></p>
+      <p>Questions: open an issue at
+        <a href="https://github.com/ahmedthebest31/ClipType/issues">github.com/ahmedthebest31/ClipType/issues</a>.</p>
+    </section>
+
+    <p class="back"><a href="index.html">Back to the ClipType page</a></p>
+
+  </div>
+</main>
+
+<footer class="bottom">
+  <div class="wrap bottom-inner">
+    <p class="credit">ClipType 3.0.1, created by Ahmed Samy (@ahmedthebest31).</p>
+    <p class="credit">GNU General Public License v3.0.
+      <a href="https://github.com/ahmedthebest31/ClipType/blob/main/LICENSE">Read the licence</a>.</p>
+    <p class="credit">
+      <a href="privacy.html">Privacy policy</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/ahmedthebest31/ClipType">github.com/ahmedthebest31/ClipType</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/ahmedthebest31/ClipType/issues">Report a problem</a>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

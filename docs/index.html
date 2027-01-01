@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipType 3.0.1: types your clipboard instead of pasting it</title>
+<meta name="description" content="ClipType types clipboard text one key at a time, with human pauses, so it lands in fields that block paste and in editors where real keystrokes matter. Windows, Linux and macOS. Free, GPL-3.0, no telemetry.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="wordmark" href="index.html">
+      <span class="caret-block" aria-hidden="true"></span>
+      <span class="name">ClipType</span>
+    </a>
+    <p class="version">v3.0.1</p>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">Paste is blocked. ClipType types it.</h1>
+      <p class="lede">ClipType takes what is on your clipboard and types it one key at a time, with human
+        pauses, so the program in front of you sees real keystrokes instead of a paste. It runs on Windows,
+        Linux and macOS, and it is free and open source.</p>
+
+      <ul class="facts">
+        <li><span class="num">3.0.1</span><span class="label">latest release, 24 December 2026</span></li>
+        <li><span class="num">3</span><span class="label">platforms: Windows, Linux, macOS</span></li>
+        <li><span class="num">0</span><span class="label">accounts, telemetry or network code</span></li>
+      </ul>
+
+      <p class="actions">
+        <a class="btn btn-primary" href="https://github.com/ahmedthebest31/ClipType/releases/download/v3.0.1/ClipType-Windows-x64.exe">Download for Windows (exe, 1.2 MB)</a>
+        <a class="btn btn-ghost" href="https://github.com/ahmedthebest31/ClipType">Source on GitHub</a>
+      </p>
+
+      <p class="winget-line">Or install it from the command line:
+        <code>winget install AhmedSamy.ClipType</code></p>
+    </section>
+
+    <figure class="demo">
+      <div class="demo-bar">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="demo-file">greet.py</span>
+      </div>
+      <pre class="demo-code"><code>def greet(name):
+    print(f"Hello, {name}")<span class="caret" aria-hidden="true"></span></code></pre>
+      <figcaption>Typed key by key: indentation, quotes and brackets arrive the way an editor expects
+        them, so completion, auto-indent and bracket matching behave as if you typed it yourself.</figcaption>
+    </figure>
+
+    <section aria-labelledby="what">
+      <h2 id="what"><span class="n" aria-hidden="true">01</span>What it does</h2>
+      <p>Ctrl+V is refused in more places than you would expect: a bank transfer form, an old government
+        portal, a remote desktop console, a password box that blocks the clipboard on purpose. And in a code
+        editor, pasting a block is not the same as typing it: a paste does not trigger completion,
+        auto-indent or bracket matching, and on camera it does not look like typing at all.</p>
+      <p>ClipType sends the clipboard as keystrokes. On Windows each character goes out through
+        AutoHotkey's <code>SendEvent</code> in text mode, so braces, quotes and Arabic arrive as characters
+        rather than being read as key names. On macOS it is <code>CGEvent</code>, and on Linux it is
+        <code>xdotool</code>, <code>wtype</code> or <code>dotool</code> through <code>/dev/uinput</code>,
+        whichever fits the session.</p>
+      <p>Nothing is uploaded and nothing is stored beyond a small local log and your settings. There is no
+        network code in the program at all.</p>
+    </section>
+
+    <section aria-labelledby="where">
+      <h2 id="where"><span class="n" aria-hidden="true">02</span>Where it helps</h2>
+      <ul class="places">
+        <li>
+          <h3>Forms that refuse paste</h3>
+          <p>Bank fields, login boxes and government portals that block the clipboard. ClipType types
+            into them the way a keyboard would.</p>
+        </li>
+        <li>
+          <h3>Editors, on camera</h3>
+          <p>Recording or streaming a tutorial: a pasted block looks nothing like typing, and the editor
+            treats it differently too.</p>
+        </li>
+        <li>
+          <h3>Remote desktops and VNC</h3>
+          <p>Where the clipboard does not travel between your machine and the remote one, typing does.</p>
+        </li>
+        <li>
+          <h3>Terminals, including elevated ones</h3>
+          <p>Paste gets blocked or mangles long commands. Typed keystrokes arrive as they are.</p>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="features">
+      <h2 id="features"><span class="n" aria-hidden="true">03</span>Features</h2>
+      <ul class="features">
+        <li><h3>Types, never pastes</h3><p>Real keystrokes, character by character, so the other side
+          sees typing.</p></li>
+        <li><h3>Uneven timing</h3><p>Randomised delays between keys instead of a metronome, and an
+          optional longer pause after <code>.</code> <code>,</code> <code>?</code> <code>!</code>
+          <code>:</code>. Both are settings.</p></li>
+        <li><h3>Clipboard wipe</h3><p>Clear the clipboard the moment typing finishes, so a password does
+          not sit there. Off by default.</p></li>
+        <li><h3>Formatting survives</h3><p>Python indentation, blank lines and tabs arrive intact, and
+          leading or trailing whitespace can be trimmed on the way out.</p></li>
+        <li><h3>Stop whenever you like</h3><p>Escape on Windows, the shortcut again or Stop Typing on
+          macOS, Ctrl+C in the terminal on Linux. Windows and macOS also stop by themselves when you
+          switch to another window or tab to another field.</p></li>
+        <li><h3>Feedback you can hear</h3><p>A tone at the start, the end and on a stop, progress ticks
+          through a long run, and optional spoken announcements. On macOS those go through VoiceOver when
+          it is running, instead of talking over it.</p></li>
+        <li><h3>Built to be used without a mouse</h3><p>Every action is on a shortcut or a menu, the
+          Windows tray menu states whether ClipType is ready, typing or paused, and the macOS menu bar item
+          and settings window carry VoiceOver labels.</p></li>
+        <li><h3>English and Arabic</h3><p>The interface switches between them on Windows and macOS,
+          mirrored right to left rather than just translated.</p></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="get">
+      <h2 id="get"><span class="n" aria-hidden="true">04</span>Get ClipType</h2>
+
+      <div class="platforms">
+
+        <article class="platform" aria-labelledby="win">
+          <h3 id="win">Windows</h3>
+          <p class="req">64-bit Windows 10 or 11. Nothing else to install.</p>
+          <p class="cmd"><code>winget install AhmedSamy.ClipType</code></p>
+          <p>Or take the exe straight from the release and run it:
+            <a href="https://github.com/ahmedthebest31/ClipType/releases/download/v3.0.1/ClipType-Windows-x64.exe">ClipType-Windows-x64.exe</a>
+            (1.2 MB, no installer).</p>
+          <p>Put text on the clipboard, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>.
+            <kbd>Esc</kbd> stops a run, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> opens settings.
+            The shortcut can be changed, and Run as Administrator and Start with Windows are in there too.</p>
+        </article>
+
+        <article class="platform" aria-labelledby="linux">
+          <h3 id="linux">Linux</h3>
+          <p class="req">X11, or Wayland on wlroots, GNOME or KDE.</p>
+          <p class="cmd"><code>tar xzf ClipType-Linux-Installer.tar.gz &amp;&amp; ./install.sh</code></p>
+          <p>Download <a href="https://github.com/ahmedthebest31/ClipType/releases/download/v3.0.1/ClipType-Linux-Installer.tar.gz">ClipType-Linux-Installer.tar.gz</a>
+            first. X11 needs <code>xdotool</code> and <code>xclip</code>; wlroots compositors need
+            <code>wtype</code> and <code>wl-clipboard</code>. GNOME and KDE implement no virtual keyboard
+            protocol, so ClipType types through <code>/dev/uinput</code> after one setup step,
+            <code>sudo ./setup.sh</code>, which adds a dedicated <code>uinput</code> group and no access to
+            your real keyboard devices.</p>
+          <p>Wayland gives no global shortcut to ordinary programs, so bind <code>cliptype</code> to a key
+            in your desktop's keyboard settings. <code>cliptype --check</code> says what it will use and
+            whether the text can be typed.</p>
+        </article>
+
+        <article class="platform" aria-labelledby="mac">
+          <h3 id="mac">macOS</h3>
+          <p class="req">macOS 11 or newer, Intel or Apple Silicon.</p>
+          <p class="cmd"><code>brew install --cask ahmedthebest31/tap/cliptype</code></p>
+          <p>Or download <a href="https://github.com/ahmedthebest31/ClipType/releases/download/v3.0.1/ClipType-macOS-universal.zip">ClipType-macOS-universal.zip</a>
+            (129 KB), unzip it and drag ClipType.app to Applications. The default shortcut is
+            <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>Command</kbd>+<kbd>V</kbd>, and the app lives in the
+            menu bar with no Dock icon.</p>
+          <p>Two things are needed on first run. macOS blocks an app it did not see before: open
+            <strong>System Settings, Privacy &amp; Security</strong> and press <strong>Open Anyway</strong>.
+            Then allow ClipType under <strong>Accessibility</strong>, without which it can show its menu but
+            cannot type. The build is signed ad hoc rather than notarized, because notarizing needs a paid
+            Apple Developer subscription.</p>
+        </article>
+
+      </div>
+
+      <p class="note">Every download is on the
+        <a href="https://github.com/ahmedthebest31/ClipType/releases/latest">releases page</a>, next to a
+        <code>checksums.txt</code> you can check the files against.</p>
+    </section>
+
+    <section aria-labelledby="keys">
+      <h2 id="keys"><span class="n" aria-hidden="true">05</span>Shortcuts on Windows</h2>
+      <table class="keys">
+        <caption class="sr-only">ClipType keyboard shortcuts on Windows</caption>
+        <thead>
+          <tr><th scope="col">Keys</th><th scope="col">What it does</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></th><td>Type what is on the clipboard</td></tr>
+          <tr><th scope="row"><kbd>Esc</kbd></th><td>Stop a run in progress</td></tr>
+          <tr><th scope="row"><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd></th><td>Open settings</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Pause and Resume are in the tray menu. On macOS the menu holds Type Clipboard Now,
+        Stop Typing, Settings and Quit; on Linux you run <code>cliptype</code> from a key you bind
+        yourself.</p>
+    </section>
+
+    <section aria-labelledby="faq">
+      <h2 id="faq"><span class="n" aria-hidden="true">06</span>Questions</h2>
+
+      <details>
+        <summary>Does ClipType paste, or type?</summary>
+        <p>It types. Every character is sent as a key press, which is the whole point: a program that
+          refuses a paste still receives typing, and an editor reacts to it the way it reacts to you.</p>
+      </details>
+
+      <details>
+        <summary>Does it keep the text it types?</summary>
+        <p>No. The log records when a run started and ended, how many characters it typed, and the title
+          of the window they went into, so a problem can be diagnosed later. The text itself is never
+          written to it. The <a href="privacy.html">privacy page</a> lists exactly what each platform
+          stores.</p>
+      </details>
+
+      <details>
+        <summary>Can it type into a password field?</summary>
+        <p>It types wherever the focus is. On Windows and macOS a run stops by itself if you switch to
+          another window or tab to another field, so it cannot carry on into the wrong place. Turning on
+          the clipboard wipe clears the clipboard when the run ends; a clipboard manager or the Windows
+          clipboard history may keep its own copy of what was there.</p>
+      </details>
+
+      <details>
+        <summary>Does Arabic and other non-Latin text work?</summary>
+        <p>Yes on Windows and macOS. On Linux, <code>xdotool</code> and <code>wtype</code> type any Unicode
+          character; <code>dotool</code> sends the keys your active layout can produce, so Arabic needs the
+          Arabic layout active. <code>cliptype --check</code> tells you before you rely on it.</p>
+      </details>
+
+      <details>
+        <summary>Why does macOS warn about the app?</summary>
+        <p>The app is signed ad hoc, not notarized, because notarizing needs a paid Apple Developer
+          subscription that a free project does not carry. macOS shows the usual warning once: open System
+          Settings, Privacy &amp; Security, and press Open Anyway.</p>
+      </details>
+
+      <details>
+        <summary>Is it really free?</summary>
+        <p>Yes. ClipType is GPL-3.0, there is no paid tier and nothing to sign up for. If it saves you
+          time, there is a Sponsor button on the repository, and sponsoring goes towards notarizing the
+          macOS build.</p>
+      </details>
+    </section>
+
+  </div>
+</main>
+
+<footer class="bottom">
+  <div class="wrap bottom-inner">
+    <p class="credit">ClipType 3.0.1, created by Ahmed Samy (@ahmedthebest31).</p>
+    <p class="credit">GNU General Public License v3.0.
+      <a href="https://github.com/ahmedthebest31/ClipType/blob/main/LICENSE">Read the licence</a>.</p>
+    <p class="credit">
+      <a href="privacy.html">Privacy policy</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/ahmedthebest31/ClipType">github.com/ahmedthebest31/ClipType</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/ahmedthebest31/ClipType/issues">Report a problem</a>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>

@@ -22,6 +22,9 @@ On macOS, Intel / Apple Silicon:
 brew install --cask ahmedthebest31/tap/cliptype
 ```
 
+The same downloads, the install steps for all three platforms and the privacy policy are on the
+project page: [ahmedthebest31.github.io/ClipType](https://ahmedthebest31.github.io/ClipType/).
+
 ---
 
 ## 🚀 Why ClipType
