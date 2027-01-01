@@ -551,6 +551,8 @@ details p {
 
 .policy li { margin-bottom: 8px; }
 
+.policy .lede { margin-bottom: 22px; }
+
 .policy .updated {
   font-family: var(--mono);
   font-size: 14px;
