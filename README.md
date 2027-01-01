@@ -64,11 +64,34 @@ The exe is 64-bit, built from AutoHotkey v2 with Ahk2Exe. It does not ask for ad
 
 ## 🐧 Linux
 
-There is no package manager entry, so the Linux build is installed by hand: download `ClipType-Linux-Installer.tar.gz` from the [releases page](https://github.com/ahmedthebest31/ClipType/releases/latest), unpack it, and run `./install.sh` to put `cliptype` on your PATH.
+### Install with Nix
 
-- **X11:** `xdotool` and `xclip`.
-- **wlroots Wayland** (sway, Hyprland, river): `wtype` and `wl-clipboard`.
-- **GNOME and KDE Wayland:** neither implements the virtual-keyboard protocol, so ClipType types through a virtual keyboard created with `/dev/uinput`. That needs one setup step:
+With the `nix-command` and `flakes` features enabled, install ClipType on x86-64 or ARM64 Linux:
+
+```sh
+nix profile install github:ahmedthebest31/ClipType
+```
+
+On newer Nix versions you can also use `nix profile add` with the same flake reference. To try ClipType without installing it, run `nix run github:ahmedthebest31/ClipType -- --help`.
+
+The Nix package includes `xdotool` and `xclip` for X11, `wtype` and `wl-clipboard` for wlroots Wayland (sway, Hyprland, river), and `dotool` for GNOME and KDE on Wayland.
+
+### Install from a release archive
+
+Download `ClipType-Linux-Installer.tar.gz` from the [releases page](https://github.com/ahmedthebest31/ClipType/releases/latest), unpack it, and run `./install.sh` to put `cliptype` on your PATH. Install the tools listed above for your desktop session.
+
+### GNOME and KDE on Wayland
+
+ClipType uses `dotool` with a virtual keyboard through `/dev/uinput`. On NixOS, add these settings to your NixOS configuration (replace `your-username` with your login):
+
+```nix
+hardware.uinput.enable = true;
+users.users."your-username".extraGroups = [ "uinput" ];
+```
+
+Add `uinput` to your existing `extraGroups` list if you have one. Apply the configuration with `sudo nixos-rebuild switch`, then log out and back in.
+
+On other Linux distributions, load the `uinput` kernel module and give your user write access to `/dev/uinput` through a dedicated `uinput` group. See the [dotool setup instructions](https://git.sr.ht/~geb/dotool). If you install from the release archive, the included setup script configures access and installs ClipType:
 
 ```bash
 sudo ./setup.sh
@@ -76,7 +99,7 @@ sudo ./setup.sh
 
 It installs a udev rule that gives a dedicated `uinput` group write access to `/dev/uinput`, loads the uinput module at boot, and adds you to that group and no other. It does **not** add you to the `input` group, whose members can read every keyboard and mouse on the machine. `sudo ./setup.sh --uninstall` removes the rule, the group and the membership again.
 
-The mechanism is the one [dotool](https://git.sr.ht/~geb/dotool) documents.
+### Run ClipType
 
 ```bash
 cliptype --check          # what it will use here, and whether the text is typeable
