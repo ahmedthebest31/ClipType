@@ -396,8 +396,8 @@ h3 {
 
 .platforms {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 18px;
+  grid-template-columns: 1fr;
+  gap: 16px;
 }
 
 .platform {
@@ -418,7 +418,12 @@ h3 {
   margin: 0 0 12px;
   color: var(--muted);
   font-size: 15.5px;
+  max-width: 74ch;
 }
+
+.platform .cmd { max-width: 74ch; }
+
+.combo { white-space: nowrap; }
 
 .platform .req { color: var(--text); font-size: 14.5px; }
 
@@ -437,7 +442,8 @@ h3 {
   padding: 0;
   font-size: 14px;
   color: var(--text);
-  white-space: nowrap;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .note {
